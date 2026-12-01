@@ -114,6 +114,20 @@ class Translator:
             )
         return events
 
+    def in_progress(self, model: str | None) -> Message | None:
+        """Snapshot the active turn's accumulated parts for live transcript views."""
+        if not self._parts:
+            return None
+        info = MessageInfo.model_validate(
+            {
+                "id": f"live_{self.session_id}",
+                "role": "assistant",
+                "model_id": model,
+                "provider_id": PROVIDER,
+            }
+        )
+        return Message(info=info, parts=[part.model_copy() for part in self._parts])
+
     def finish(self, result: object, message_id: str, model: str | None) -> Message:
         """Finalize the accumulated parts from a completed turn into an assistant ``Message``."""
         usage = dig(result, "usage")

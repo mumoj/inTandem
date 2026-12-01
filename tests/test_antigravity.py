@@ -1008,6 +1008,14 @@ async def test_full_stack_hub_bridge_and_supervisor_with_antigravity_backend(
                 toolCallId="call-1",
                 status="completed",
             )
+            # Mid-turn tool calls are visible in /messages before the turn ends.
+            live_msgs: list[dict[str, Any]] = []
+            for _ in range(50):
+                live_msgs = (await http.get("/messages")).json()["messages"]
+                if any(m.get("role") == "assistant" and m.get("tools") for m in live_msgs):
+                    break
+                await asyncio.sleep(0.05)
+            assert any(m.get("role") == "assistant" and m.get("tools") for m in live_msgs)
             write_text(
                 result_path,
                 json.dumps({"spec_id": "S-1", "verdict": "done", "summary": "wrote hello.txt"}),

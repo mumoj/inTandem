@@ -215,7 +215,10 @@ class AntigravityBackend:
         }
 
     async def messages(self, session_id: str, limit: int | None = None) -> list[Message]:
-        transcript = list(self._session(session_id).transcript)
+        session = self._session(session_id)
+        transcript = list(session.transcript)
+        if (live := session.translator.in_progress(session.model)) is not None:
+            transcript.append(live)
         return transcript[-limit:] if limit else transcript
 
     async def prompt(
