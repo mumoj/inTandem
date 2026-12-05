@@ -1,8 +1,10 @@
 # inTandem
 
+[![M8ven Verified](https://m8ven.ai/badge/mcp/mumoj-intandem-1j1iei?variant=verified&v=c27113fec97ce40e6ccdda36063d2f18)](https://m8ven.ai/mcp/mumoj-intandem-1j1iei?s=readme)
+
 **Your coding agent, now a team lead.** Over MCP, inTandem lets the agent you already use spin up other agents on separate branches, catch them when they stall or stray, and merge what passes review. Supports Claude Code, [OpenCode](https://opencode.ai), Antigravity, and Codex.
 
-inTandem runs as an MCP server and CLI alongside your existing agent: one agent (such as Claude Code or Codex) writes specifications and reviews results, while another (running on [OpenCode](https://opencode.ai), Claude Code, or Antigravity) writes the code.
+inTandem runs as an MCP server and CLI alongside your existing agent: one agent (such as Claude Code or Codex) writes specifications and reviews results, while another (running on [OpenCode](https://opencode.ai), Claude Code, Antigravity, or Codex) writes the code.
 
 When the planner submits a specification, inTandem starts or reuses a supervised implementer session and monitors it. If the implementer asks for permission, asks a question, stalls while reasoning without calling tools, or stops responding, inTandem surfaces that to the planner and to a local web dashboard. You can also approve, deny, or inspect sessions from the command line (including over SSH). Once the implementer finishes, inTandem returns its result and changed files to the planner for verification and optional merging.
 
@@ -13,7 +15,7 @@ When the planner submits a specification, inTandem starts or reuses a supervised
 
 ## What it does
 
-- Runs alongside Claude Code or Codex as an MCP server, letting the planning model delegate implementation to OpenCode (1.x or 2.x), Claude Code, or Antigravity.
+- Runs alongside Claude Code or Codex as an MCP server, letting the planning model delegate implementation to OpenCode (1.x or 2.x), Claude Code, Antigravity, or Codex.
 - Tracks each specification in its own session and only accepts result files matching the active spec ID that were written after the latest prompt, alongside the git diff for verification.
 - Protects configured file globs from edits using backend permission rules and periodic content-hash checks in case an edit bypasses tool permissions.
 - Detects and reports permission requests, questions, reasoning stalls, and unresponsive tool calls to both the planner and the dashboard.
