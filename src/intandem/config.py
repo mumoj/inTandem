@@ -34,20 +34,24 @@ class Settings(BaseSettings):
     model: str | None = None
     """Model in ``provider/model`` format. When ``None``, uses the harness default."""
 
-    harness: Literal["opencode", "claude", "antigravity"] = "opencode"
-    """Implementer harness: OpenCode, Claude Code (via the Agent SDK), or the
-    Antigravity CLI (``agy``) over ACP.
+    harness: Literal["opencode", "claude", "antigravity", "codex"] = "opencode"
+    """Implementer harness: OpenCode, Claude Code (via the Agent SDK), the
+    Antigravity CLI (``agy``) over ACP, or the Codex CLI over ``codex app-server``.
 
     ``claude`` requires the optional ``claude`` extra and a logged-in ``claude``
     CLI, and uses ``anthropic/<model>`` names. ``antigravity`` requires a
     signed-in ``agy`` CLI and accepts bare model IDs (from ``agy models``) or
-    ``antigravity/<model>``."""
+    ``antigravity/<model>``. ``codex`` requires a logged-in ``codex`` CLI and
+    accepts bare model IDs or ``openai/<model>``."""
 
     claude_bin: str = "claude"
     """Path or name of the ``claude`` CLI executable."""
 
     antigravity_bin: str = "agy"
     """Path or name of the Antigravity CLI executable (run as ``agy acp``)."""
+
+    codex_bin: str = "codex"
+    """The Codex CLI the codex harness runs as ``codex app-server``."""
 
     protected: list[str] = Field(default_factory=list)
     """Glob patterns relative to ``task_dir`` that the implementer may not edit."""

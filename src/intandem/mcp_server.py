@@ -13,6 +13,7 @@ its own git worktree and branch, coordinated with ``wait_any`` and
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import functools
 import logging
@@ -67,7 +68,8 @@ Loop:
    set defaults or protected files. `harness="claude"` on start_implementer or
    spawn_implementer runs Claude Code instead of OpenCode (models anthropic/<model>);
    `harness="antigravity"` runs the Antigravity CLI, agy (bare agy model IDs; `agent`
-   is its mode: default, accept-edits, auto or plan).
+   is its mode: default, accept-edits, auto or plan); `harness="codex"` runs the Codex
+   CLI over `codex app-server` (bare model IDs or openai/<model>; no `agent`).
 2. wait, and act on `reason` (`next_step` says what to do). On `timeout`, wait again.
 3. On `result`, review: the result is a claim. Check get_result's diff, read the
    files, run the tests yourself. Then correct (send_directive) or move on (next spec).
@@ -168,12 +170,13 @@ Name = Annotated[
     Field(description="Short implementer name: lower-case letters, digits, dashes."),
 ]
 Harness = Annotated[
-    Literal["opencode", "claude", "antigravity"] | None,
+    Literal["opencode", "claude", "antigravity", "codex"] | None,
     Field(
         description="What runs the implementer: opencode (default), claude for Claude "
         "Code on the user's own `claude` login, or antigravity for the Antigravity CLI "
         "(`agy acp`). claude takes anthropic/<model> and no agent; antigravity takes a "
-        "bare agy model ID and an agy mode as `agent`."
+        "bare agy model ID and an agy mode as `agent`; codex runs `codex app-server` on "
+        "the user's own `codex` login and takes a bare model ID and no agent."
     ),
 ]
 REVIEW_CHARS = 40_000
@@ -358,6 +361,8 @@ def list_models(harness: Harness = None) -> dict[str, Any]:
         }
     if chosen == "antigravity":
         return _antigravity_models()
+    if chosen == "codex":
+        return _codex_models()
     host: SharedHost | None = None
     if _CONNECTION.hub is not None:
         try:
@@ -414,6 +419,24 @@ def _antigravity_models() -> dict[str, Any]:
         "(or antigravity/<model>); `agent` picks agy's mode. Protected edits always stop "
         "for you, but auto and accept-edits may skip agy's asking; the content hash "
         "still catches them.",
+    }
+
+
+def _codex_models() -> dict[str, Any]:
+    """`model/list` from a short-lived `codex app-server`."""
+    from intandem.codex.backend import list_models as codex_list_models
+
+    binary = os.environ.get("INTANDEM_CODEX_BIN", "codex")
+    try:
+        models = asyncio.run(codex_list_models(binary, _base()))
+    except BackendError as exc:
+        raise ToolError(f"could not list Codex models: {exc}") from exc
+    return {
+        "harness": "codex",
+        "models": models,
+        "agents": [],
+        "hint": "The codex harness runs Codex on your own `codex login`. Pass a bare model ID "
+        "(or openai/<model>) and leave `agent` unset.",
     }
 
 

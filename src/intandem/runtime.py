@@ -2,9 +2,9 @@
 
 Tasks do not run their own HTTP servers. ``open_task`` constructs a task's
 supervisor, bridge FastAPI app, and harness backend (the shared OpenCode
-1.x/2.x server, Claude Code, or Antigravity ACP), which the hub mounts under
-its own server. Background workers run on the hub's event loop inside one
-``TaskGroup``:
+1.x/2.x server, Claude Code, Antigravity ACP, or Codex app-server), which the
+hub mounts under its own server. Background workers run on the hub's event loop
+inside one ``TaskGroup``:
 
 * the event pump (forwards backend events to the supervisor),
 * the monitor (periodically checks the result file, protected files, and stalls),
@@ -139,6 +139,13 @@ async def make_backend(
         await stack.enter_async_context(antigravity)
         await antigravity.health()  # Starts `agy acp` so a missing or broken CLI fails early.
         return antigravity, None, None
+    if settings.harness == "codex":
+        from intandem.codex.backend import CodexBackend
+
+        codex = CodexBackend(settings.task_dir, cli=settings.codex_bin)
+        await stack.enter_async_context(codex)
+        await codex.health()  # Starts `codex app-server`: a missing CLI fails the start.
+        return codex, None, None
     login, client, version = await _connect(stack, settings)
     return client, login, version
 

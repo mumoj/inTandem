@@ -1,7 +1,8 @@
 # Implementer backends: neutral layer, OpenCode 1/2, Claude Code, and Codex fit
 
 Status: **implemented** (`intandem/backend/`, `intandem/opencode/`, `intandem/opencode2/`,
-`intandem/claude/`). Only **Codex** (and optional land-time protected-path refusal) remains
+`intandem/claude/`, `intandem/antigravity/`). **Codex** is scaffolded (`intandem/codex/`, protection
+option B, see below; `TODO(codex)` marks what is left). Land-time protected-path refusal remains
 unbuilt.
 
 ## Why
@@ -163,7 +164,11 @@ Wire shapes were recorded from `agy acp` 1.5.14.
   survive a supervisor restart. `tests/test_antigravity_e2e.py` (`INTANDEM_E2E_ANTIGRAVITY=1`)
   smoke-tests a live turn.
 
-## Next: How Codex fits (not built yet)
+## Codex (`intandem/codex/`): scaffolded
+
+The stdio JSON-RPC client is shared with Antigravity (`backend/jsonrpc.py`; Codex sends no
+`"jsonrpc"` field). A live turn passes `tests/test_codex_e2e.py` (`INTANDEM_E2E_CODEX=1`) on
+codex-cli 0.154.0. The mapping below is the plan it follows.
 
 Checked against `codex-cli 0.154.0`, using `codex app-server generate-json-schema` and the
 [app-server docs](https://learn.chatgpt.com/docs/app-server.md). Items marked **verify** were not
