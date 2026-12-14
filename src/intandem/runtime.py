@@ -266,6 +266,7 @@ async def open_task(settings: Settings, *, token: str) -> AsyncGenerator[Task]:
                 ),
                 protected=ProtectedFiles(settings.task_dir, tuple(settings.protected)),
                 model=ModelRef.parse(settings.model) if settings.model else None,
+                harness=settings.harness,
             )
             await supervisor.start()
             stack.push_async_callback(supervisor.shutdown)

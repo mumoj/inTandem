@@ -294,7 +294,7 @@
   <div class="meta">
     <span>spec <b id="spec">-</b></span>
     <span>model <b id="model">default</b></span>
-    <span>agent <b id="agent">default</b></span>
+    <span id="agent-meta" class="hidden">agent <b id="agent"></b></span>
   </div>
   <span class="spacer"></span>
   <a id="oc" class="btn hidden" target="_blank" rel="noreferrer">Open in OpenCode ↗</a>
@@ -701,7 +701,9 @@ function renderOverview(o) {
   $("task").title = s.task_dir;
   $("spec").textContent = s.spec_id || "-";
   $("model").textContent = s.model || "default";
-  $("agent").textContent = s.agent || "default";
+  const agentParts = [s.harness, s.agent].filter(Boolean);
+  $("agent").textContent = agentParts.join(" · ");
+  $("agent-meta").classList.toggle("hidden", !agentParts.length);
 
   let key, label, line;
   if (o.attention && ATTENTION[o.attention]) {

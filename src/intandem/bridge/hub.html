@@ -97,7 +97,7 @@ async function card(task) {
     const o = await json(base + "overview");
     state = o.attention || o.status.activity.activity;
     label = LABELS[state] || state;
-    meta = [o.status.spec_id, o.status.model, o.status.agent].filter(Boolean).join(" · ");
+    meta = [o.status.spec_id, o.status.harness, o.status.model, o.status.agent].filter(Boolean).join(" · ");
   } catch { /* stopping */ }
   return el("a", { class: "card", href: task.dashboard, target: "_blank", rel: "noreferrer" },
     el("span", { class: "name" }, task.name),

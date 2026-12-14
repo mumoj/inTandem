@@ -701,3 +701,12 @@ def test_toggle_all_tools_uses_data_tool_key() -> None:
     assert 'getAttribute("data-tool-key")' in html, (
         "toggle-all-tools should read data-tool-key for proper openTools sync"
     )
+
+
+def test_agent_header_does_not_say_default() -> None:
+    """Header agent pill should display harness/agent or hide, never fall back to 'default'."""
+    html = _html()
+    assert 'id="agent">default<' not in html
+    assert 's.agent || "default"' not in html
+    assert 'id="agent-meta"' in html
+    assert "[s.harness, s.agent]" in html

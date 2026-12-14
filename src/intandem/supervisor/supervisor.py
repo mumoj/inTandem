@@ -126,6 +126,7 @@ class StatusReport(BaseModel):
     spec_status: SpecStatus | None
     model: str | None = None
     agent: str | None = None
+    harness: str | None = None
     activity: ActivityReport
     active_directives: list[str]
     result: ImplementerResult | None
@@ -154,6 +155,7 @@ class Supervisor:
         tracker: ActivityTracker,
         protected: ProtectedFiles,
         model: ModelRef | None = None,
+        harness: str | None = None,
         abort_settle: float = 5.0,
     ) -> None:
         self.api = api
@@ -165,6 +167,7 @@ class Supervisor:
         self.tracker = tracker
         self.protected = protected
         self.model = model
+        self.harness = harness
         self.abort_settle = abort_settle
         self.state = store.load()
         # Serialize spec/directive mutations so concurrent retries cannot create duplicate sessions.
@@ -541,6 +544,7 @@ class Supervisor:
             spec_status=record.status if record else None,
             model=self._model_name(record),
             agent=record.agent if record else None,
+            harness=self.harness,
             activity=self.tracker.describe(),
             active_directives=record.active_directives if record else [],
             result=self.result(),
