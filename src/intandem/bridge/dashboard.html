@@ -127,7 +127,7 @@
   }
   .file-open:hover { color: var(--accent); background: var(--panel); }
   .timeline { list-style: none; margin: 0; padding: 0; max-height: 72vh; overflow: auto; }
-  .timeline li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--soft); }
+  .timeline li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 6px 8px; border-top: 1px solid var(--soft); cursor: pointer; border-radius: 6px; transition: background 0.12s; }
   .timeline li:first-child { border-top: 0; }
   .timeline time { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-top: 1px; }
   .timeline .t { overflow-wrap: anywhere; }
@@ -183,6 +183,27 @@
   .hidden { display: none !important; }
   details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   code { font-family: var(--mono); font-size: 12.5px; }
+  .timeline li:hover { background: var(--soft); }
+  .timeline li[aria-selected="true"] { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .timeline li:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #event-detail { position: relative; }
+  .detail-close { position: absolute; top: 10px; right: 12px; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1; padding: 2px 6px; }
+  .detail-close:hover { color: var(--ink); border-color: var(--line); }
+  .event-title { font-weight: 600; margin: 0 0 4px; }
+  .event-detail-text { color: var(--ink); font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; margin: 4px 0 8px; }
+  .event-fields { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; }
+  .event-fields dt { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .event-fields dd { margin: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12.5px; }
+  #messages { max-height: 60vh; overflow-y: auto; }
+  .jump-latest { text-align: center; margin: 6px 0 0; }
+  .jump-latest button { font-size: 11px; padding: 4px 12px; border-radius: 999px; background: var(--accent); color: #fff; border: none; cursor: pointer; opacity: 0.9; }
+  .jump-latest button:hover { opacity: 1; }
+  .tool-call > summary .chev { display: inline-block; width: 14px; flex-shrink: 0; font-size: 10px; color: var(--muted); transition: transform 0.15s ease; }
+  .tool-call[open] > summary .chev { transform: rotate(90deg); }
+  .tool-call.no-detail > summary { cursor: default; }
+  .tool-call.no-detail > summary .chev { visibility: hidden; }
+  .t-collapse { border: none; background: none; color: var(--muted); font-size: 11px; cursor: pointer; padding: 2px 0; align-self: flex-end; }
+  .t-collapse:hover { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -219,9 +240,17 @@
         <span class="sub" id="oc-login"></span>
       </div>
     </section>
+    <section id="event-detail" class="hidden">
+      <div class="section-head">
+        <h2>Event Detail</h2>
+        <button class="detail-close" id="close-detail" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="event-detail-content"></div>
+    </section>
     <section>
       <h2>Implementer</h2>
       <div id="messages"><p class="empty">No messages yet.</p></div>
+      <div id="jump-latest" class="jump-latest hidden"><button type="button">↓ Jump to latest</button></div>
     </section>
     <section>
       <div class="section-head">
@@ -237,7 +266,7 @@
   <div class="col">
     <section>
       <h2>Timeline</h2>
-      <ul class="timeline" id="timeline"></ul>
+      <ul class="timeline" id="timeline" role="listbox" aria-label="Timeline"></ul>
     </section>
   </div>
 </main>
@@ -671,6 +700,10 @@ async function refreshDiff() {
 }
 
 const openTools = new Set();
+const entryData = new WeakMap();
+let selectedTimelineEl = null;
+let lastMsgSigs = [];
+let msgNodeList = [];
 
 function formatToolInput(input) {
   if (input == null) return "";
@@ -683,11 +716,13 @@ function renderToolCall(tc, fallbackKey) {
   const st = tc.status || "";
   const stCls = st === "error" || st === "failed" ? "st-err" : st === "completed" ? "st-ok" : "";
   const hasDetail = tc.input != null || (tc.output != null && tc.output !== "");
-  const details = el("details", { class: "tool-call" },
-    el("summary", {},
-      el("span", { class: "t-name" }, tc.tool),
-      tc.summary ? el("span", { class: "t-sum" }, tc.summary) : null,
-      st ? el("span", { class: "t-st " + stCls }, st) : null));
+  const details = el("details", { class: "tool-call" + (hasDetail ? "" : " no-detail") });
+  const summary = el("summary", {},
+    el("span", { class: "chev" }, "▸"),
+    el("span", { class: "t-name" }, tc.tool),
+    tc.summary ? el("span", { class: "t-sum" }, tc.summary) : null,
+    st ? el("span", { class: "t-st " + stCls }, st) : null);
+  details.append(summary);
   if (openTools.has(key)) details.open = true;
   if (hasDetail) {
     const body = el("div", { class: "t-body" });
@@ -697,10 +732,31 @@ function renderToolCall(tc, fallbackKey) {
     if (tc.output != null && tc.output !== "") {
       body.append(el("div", {}, el("div", { class: "t-label" }, "Output"), el("pre", {}, tc.output)));
     }
-    details.append(body);
-    details.addEventListener("toggle", () => {
-      if (details.open) openTools.add(key); else openTools.delete(key);
+    // "Collapse" link at the bottom so tall expanded tool calls can be rolled up
+    // even when the top <summary> has scrolled out of view.
+    const collapseBtn = el("button", { type: "button", class: "t-collapse" }, "▲ Collapse");
+    collapseBtn.addEventListener("click", () => {
+      openTools.delete(key);
+      details.open = false;
     });
+    body.append(collapseBtn);
+    details.append(body);
+    // Synchronous click on summary avoids race with async toggle during DOM replacement.
+    summary.addEventListener("click", () => {
+      if (details.open) openTools.delete(key); else openTools.add(key);
+    });
+    details.addEventListener("toggle", () => {
+      if (!details.open) {
+        const container = $("messages");
+        if (container) {
+          const rect = details.getBoundingClientRect();
+          const cRect = container.getBoundingClientRect();
+          if (rect.top < cRect.top) details.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+    });
+  } else {
+    summary.addEventListener("click", (e) => e.preventDefault());
   }
   return details;
 }
@@ -708,23 +764,76 @@ function renderToolCall(tc, fallbackKey) {
 async function refreshMessages() {
   if (!lastSpec) return;
   try {
-    renderMessages(await api("/messages?limit=12"));
+    renderMessages(await api("/messages?limit=100"));
   } catch (error) { if (error instanceof Unauthorized) throw error; }
+}
+
+function msgSig(msg) {
+  const parts = [msg.role, msg.text || ""];
+  for (const tc of (msg.tool_calls || [])) parts.push(tc.call_id || "", tc.tool, tc.status || "", tc.summary || "", formatToolInput(tc.input), tc.output || "");
+  for (const t of (msg.tools || [])) parts.push(t);
+  return parts.join("\x00");
+}
+
+function isNearBottom(container) {
+  return container.scrollHeight - container.scrollTop - container.clientHeight < 48;
+}
+
+function createMsgNode(msg) {
+  const calls = (msg.tool_calls && msg.tool_calls.length)
+    ? msg.tool_calls
+    : (msg.tools || []).map((t) => ({ tool: t, call_id: "", status: "", summary: "", input: null, output: null }));
+  return el("div", { class: "msg " + msg.role },
+    el("div", { class: "who" }, msg.role === "assistant" ? "implementer" : msg.role === "user" ? "prompt" : msg.role),
+    msg.text ? el("div", { class: "text" }, msg.text.length > 2400 ? msg.text.slice(0, 2400) + "…" : msg.text) : null,
+    calls.length ? el("div", { class: "tools" }, calls.map((tc) => renderToolCall(tc, tc.call_id || `${tc.tool}:${(tc.summary || "").slice(0, 60)}`))) : null);
+}
+
+function updateJumpLatest() {
+  const box = $("messages");
+  const btn = $("jump-latest");
+  if (!btn) return;
+  btn.classList.toggle("hidden", isNearBottom(box) || box.scrollHeight <= box.clientHeight);
 }
 
 function renderMessages(m) {
   const box = $("messages");
   const shown = m.messages.filter((x) => x.text || (x.tool_calls && x.tool_calls.length) || x.tools.length);
-  box.replaceChildren(...shown.map((x, mi) => {
-    const calls = (x.tool_calls && x.tool_calls.length)
-      ? x.tool_calls
-      : (x.tools || []).map((t) => ({ tool: t, call_id: "", status: "", summary: "", input: null, output: null }));
-    return el("div", { class: "msg " + x.role },
-      el("div", { class: "who" }, x.role === "assistant" ? "implementer" : x.role === "user" ? "prompt" : x.role),
-      x.text ? el("div", { class: "text" }, x.text.length > 2400 ? x.text.slice(0, 2400) + "…" : x.text) : null,
-      calls.length ? el("div", { class: "tools" }, calls.map((tc, ti) => renderToolCall(tc, `${mi}:${ti}:${tc.tool}`))) : null);
-  }));
-  if (!shown.length) box.replaceChildren(el("p", { class: "empty" }, "No messages yet."));
+  if (!shown.length) {
+    lastMsgSigs = [];
+    msgNodeList = [];
+    box.replaceChildren(el("p", { class: "empty" }, "No messages yet."));
+    updateJumpLatest();
+    return;
+  }
+  const newSigs = shown.map(msgSig);
+  // Skip DOM update entirely when nothing changed.
+  if (newSigs.length === lastMsgSigs.length && newSigs.every((s, i) => s === lastMsgSigs[i])) return;
+  const wasNear = isNearBottom(box);
+  // Build a pool of reusable nodes keyed by content signature.
+  const pool = new Map();
+  for (let i = 0; i < lastMsgSigs.length; i++) {
+    const s = lastMsgSigs[i];
+    if (!pool.has(s)) pool.set(s, []);
+    pool.get(s).push(msgNodeList[i]);
+  }
+  const newNodes = shown.map((msg, i) => {
+    const s = newSigs[i];
+    const avail = pool.get(s);
+    if (avail && avail.length) return avail.shift();
+    return createMsgNode(msg);
+  });
+  // Only touch the DOM if the actual node list differs.
+  const current = Array.from(box.querySelectorAll(".msg"));
+  if (newNodes.length !== current.length || newNodes.some((n, i) => n !== current[i])) {
+    const prevScrollTop = box.scrollTop;
+    box.replaceChildren(...newNodes);
+    if (wasNear) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = prevScrollTop;
+  }
+  lastMsgSigs = newSigs;
+  msgNodeList = newNodes;
+  updateJumpLatest();
 }
 
 async function refreshCost() {
@@ -775,14 +884,59 @@ function renderJournal(entries) {
     if (e.action === "supervisor_stopped") stopped = true;
     if (e.action === "worktree_landed") landedInfo = e;
     const [kind, title, detail] = describe(e);
-    list.prepend(el("li", {},
+    const li = el("li", { tabindex: "0", role: "option", "aria-selected": "false" },
       el("time", {}, e.time ? clock(e.time) : ""),
       el("div", {},
         el("div", { class: "t" }, el("span", { class: "dot k-" + kind }), title),
-        detail ? el("div", { class: "d" }, detail.length > 400 ? detail.slice(0, 400) + "…" : detail) : null)));
+        detail ? el("div", { class: "d" }, detail.length > 400 ? detail.slice(0, 400) + "…" : detail) : null));
+    entryData.set(li, e);
+    li.addEventListener("click", () => selectTimelineEntry(li));
+    li.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectTimelineEntry(li); }
+      if (ev.key === "Escape") closeEventDetail();
+    });
+    list.prepend(li);
   }
   while (list.children.length > 400) list.lastChild.remove();
   if (pinned) list.scrollTop = 0;
+}
+
+function selectTimelineEntry(li) {
+  if (selectedTimelineEl === li) { closeEventDetail(); return; }
+  if (selectedTimelineEl) selectedTimelineEl.setAttribute("aria-selected", "false");
+  selectedTimelineEl = li;
+  li.setAttribute("aria-selected", "true");
+  renderEventDetail(entryData.get(li));
+}
+
+function closeEventDetail() {
+  if (selectedTimelineEl) { selectedTimelineEl.setAttribute("aria-selected", "false"); selectedTimelineEl = null; }
+  $("event-detail").classList.add("hidden");
+}
+
+function renderEventDetail(entry) {
+  if (!entry) return;
+  const section = $("event-detail");
+  const content = $("event-detail-content");
+  const [kind, title, detail] = describe(entry);
+  const metaKeys = ["spec_id", "session_id", "verdict", "stream_type", "directive_id", "directive_action",
+    "request_id", "status", "error", "disposition", "branch", "merged_into", "recovered", "current", "previous", "characters"];
+  const dl = el("dl", { class: "event-fields" });
+  if (entry.time) dl.append(el("dt", {}, "Time"), el("dd", {}, new Date(entry.time * 1000).toLocaleString()));
+  dl.append(el("dt", {}, "Event"), el("dd", {}, entry.action));
+  for (const k of metaKeys) {
+    if (entry[k] != null && entry[k] !== "") dl.append(el("dt", {}, k.replaceAll("_", " ")), el("dd", {}, String(entry[k])));
+  }
+  if (entry.files && entry.files.length) dl.append(el("dt", {}, "Files"), el("dd", {}, entry.files.join(", ")));
+  const nodes = [
+    el("div", { class: "event-title" }, el("span", { class: "dot k-" + kind }), " ", title),
+    detail ? el("div", { class: "event-detail-text" }, detail) : null,
+    dl,
+    el("details", { style: "margin-top: 10px;" }, el("summary", {}, "Raw JSON"), el("pre", {}, JSON.stringify(entry, null, 2))),
+  ];
+  content.replaceChildren(...nodes.filter(Boolean));
+  section.classList.remove("hidden");
+  section.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 async function refreshJournal() {
@@ -935,6 +1089,14 @@ async function setupOpenCode() {
     $("oc-login").replaceChildren("OpenCode asks for a login: user ", el("code", {}, "opencode"), ", then ", copy);
   } catch { /* older supervisor */ }
 }
+
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeEventDetail(); });
+$("close-detail").addEventListener("click", closeEventDetail);
+$("messages").addEventListener("scroll", () => updateJumpLatest());
+$("jump-latest").querySelector("button").addEventListener("click", () => {
+  const box = $("messages");
+  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+});
 
 $("abort").addEventListener("click", () => {
   if (confirm("Stop the implementer's current turn? The session stays open.")) act(() => api("/abort", {}));
