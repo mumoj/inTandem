@@ -7,12 +7,16 @@
 <title>inTandem</title>
 <style>
   :root {
+    color-scheme: light dark;
     --bg: #f6f7f9; --panel: #ffffff; --ink: #1f2328; --muted: #59636e; --line: #d8dee4;
     --soft: #eef1f4; --accent: #2f6fdb; --work: #7a4fd0; --ok: #1a7f37; --warn: #9a6700;
     --alert: #c2410c; --bad: #cf222e;
     --diff-add-bg: #e6ffec; --diff-add-num: #ccffd8; --diff-del-bg: #ffebe9; --diff-del-num: #ffd7d5;
     --diff-hunk-bg: #ddf4ff; --diff-hunk-ink: #0969da;
+    --scrollbar-thumb: #248240; --scrollbar-track: #edf4ef;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    accent-color: var(--ok);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -22,7 +26,30 @@
       --diff-add-bg: rgba(46, 160, 67, 0.16); --diff-add-num: rgba(46, 160, 67, 0.28);
       --diff-del-bg: rgba(248, 81, 73, 0.16); --diff-del-num: rgba(248, 81, 73, 0.28);
       --diff-hunk-bg: rgba(56, 139, 253, 0.15); --diff-hunk-ink: #79c0ff;
+      --scrollbar-thumb: #38a857; --scrollbar-track: #16201a;
     }
+  }
+  @media (prefers-contrast: more) {
+    :root { --scrollbar-thumb: #0e5a24; --scrollbar-track: #ffffff; }
+  }
+  @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+    :root { --scrollbar-thumb: #5fe07f; --scrollbar-track: #0d1117; }
+  }
+  #messages, .timeline, pre, .diff-body, .msg .text {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+  }
+  @supports not (scrollbar-color: auto) {
+    #messages, .timeline, pre, .diff-body, .msg .text { scrollbar-width: auto; }
+    #messages::-webkit-scrollbar, .timeline::-webkit-scrollbar,
+    pre::-webkit-scrollbar, .diff-body::-webkit-scrollbar,
+    .msg .text::-webkit-scrollbar { width: 8px; height: 8px; }
+    #messages::-webkit-scrollbar-track, .timeline::-webkit-scrollbar-track,
+    pre::-webkit-scrollbar-track, .diff-body::-webkit-scrollbar-track,
+    .msg .text::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 999px; }
+    #messages::-webkit-scrollbar-thumb, .timeline::-webkit-scrollbar-thumb,
+    pre::-webkit-scrollbar-thumb, .diff-body::-webkit-scrollbar-thumb,
+    .msg .text::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
   }
   * { box-sizing: border-box; }
   body {

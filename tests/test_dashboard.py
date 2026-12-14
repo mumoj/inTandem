@@ -230,3 +230,12 @@ def test_no_external_dependencies_in_html() -> None:
 def test_dark_mode_variables_still_present() -> None:
     html = _html()
     assert "prefers-color-scheme: dark" in html
+
+
+def test_themed_scrollbars_with_high_contrast_and_fallback() -> None:
+    html = _html()
+    assert "--scrollbar-thumb" in html
+    assert "--scrollbar-track" in html
+    assert "scrollbar-color:" in html
+    assert "prefers-contrast: more" in html
+    assert "@supports not (scrollbar-color: auto)" in html
