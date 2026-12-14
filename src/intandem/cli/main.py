@@ -25,6 +25,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
+import subprocess
 import sys
 from collections import deque
 from collections.abc import Generator
@@ -37,6 +39,7 @@ from typing import Annotated, Any, NoReturn
 import typer
 from pydantic import BaseModel, ValidationError
 
+from intandem import procs
 from intandem.bridge.manifest import Manifest
 from intandem.bridge.schemas import (
     DiffOut,
@@ -154,6 +157,13 @@ def serve(
     model: Annotated[
         str | None, typer.Option("--model", "-m", help="provider/model for the implementer.")
     ] = None,
+    effort: Annotated[
+        str | None,
+        typer.Option(
+            "--effort",
+            help="Reasoning effort (low, medium, high, xhigh, max; claude harness).",
+        ),
+    ] = None,
     protect: Annotated[
         list[str] | None,
         typer.Option("--protect", "-p", help="Glob the implementer must not edit. Repeatable."),
@@ -193,6 +203,7 @@ def serve(
     overrides: dict[str, Any] = {
         "state_root": target.state_root,
         "model": model,
+        "effort": effort,
         "harness": harness,
         "claude_bin": claude_bin,
         "antigravity_bin": antigravity_bin,
@@ -563,6 +574,13 @@ def attach(
         "OPENCODE_SERVER_PASSWORD": password,
         "OPENCODE_PASSWORD": password,
     }
+    if procs.WINDOWS:
+        # Windows has no exec: run OpenCode as a child and pass on its exit code.
+        # `which` also finds npm's `opencode.cmd` shim, which CreateProcess alone would not.
+        found = shutil.which(opencode_bin)
+        if found is None:
+            _fail(CliError(f"{opencode_bin} not found on PATH", 2))
+        raise typer.Exit(subprocess.run([found, *argv[1:]], env=env, check=False).returncode)
     try:
         os.execvpe(opencode_bin, argv, env)
     except FileNotFoundError:

@@ -90,8 +90,10 @@ Each planner session has one inTandem hub. `inTandem mcp` runs that hub for an M
 - **One `agy acp` per Antigravity task.** The backend starts the user's signed-in `agy` as an ACP
   agent in the task directory and opens one ACP session per spec, closing the previous one.
 - **Cleanup is tied to the hub.** On Linux, `PR_SET_PDEATHSIG` stops a shared OpenCode host if
-  the hub dies without cleanup, including after `kill -9`. On other platforms, the next hub reaps
-  any orphaned host recorded under `hosts/`. Closing the hub disconnects every active backend.
+  the hub dies without cleanup, including after `kill -9`. On Windows, the host and everything it
+  starts (an npm `opencode.cmd` shim runs the server as a grandchild) belong to a job object that
+  the OS ends when the hub exits. On macOS, the next hub reaps any orphaned host recorded under
+  `hosts/`. Closing the hub disconnects every active backend.
 
 ## What it enforces
 
@@ -148,7 +150,9 @@ Alongside task directories, `hosts/` stores the shared OpenCode server log and r
 contains parallel implementer worktrees, and `landed/` retains the state of implementers that were
 merged or discarded.
 
-Files containing tokens, prompts, or model output are created with mode `0600`.
+Files containing tokens, prompts, or model output are created with mode `0600`. Windows ignores
+the mode; the default state root under `%LOCALAPPDATA%` is private to the user through its
+default ACLs.
 
 ## Design notes
 

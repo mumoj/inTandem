@@ -38,7 +38,7 @@ class ProtectedFiles:
             if not matches:
                 state[pattern] = MISSING
             for path in matches:
-                state[str(path.relative_to(self.root))] = _digest(path)
+                state[path.relative_to(self.root).as_posix()] = _digest(path)
         return state
 
     def changes(self, baseline: dict[str, str]) -> list[str]:

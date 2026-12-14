@@ -84,7 +84,7 @@ def resolve_binary(name: str, *, install: bool = True) -> str:
     found = shutil.which(name)
     if found:
         return found
-    fallback = installer.install_dir() / "opencode"
+    fallback = installer.install_dir() / installer.binary_name()
     if name == "opencode" and fallback.is_file():
         return str(fallback)
     if name == "opencode" and install:

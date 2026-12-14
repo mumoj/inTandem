@@ -79,7 +79,8 @@ def _search(messages: list[dict[str, Any]], pattern: str) -> str:
 
 def result_path(messages: list[dict[str, Any]]) -> str:
     """The result file path inTandem put in the spec prompt."""
-    return _search(messages, r"writing JSON to (\S+?):")
+    # Greedy up to the colon ending the line, so a Windows drive letter (C:\...) survives.
+    return _search(messages, r"writing JSON to (\S+):\s")
 
 
 def _chunk(delta: dict[str, Any], finish: str | None = None) -> str:

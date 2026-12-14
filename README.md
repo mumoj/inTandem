@@ -23,7 +23,7 @@ When the planner submits a specification, inTandem starts or reuses a supervised
 
 ## Installation
 
-inTandem runs on Linux, macOS, and WSL (native Windows is not supported yet; on Windows, install inside [WSL](https://learn.microsoft.com/windows/wsl/install)). It requires Python 3.12–3.14 and [uv](https://docs.astral.sh/uv/).
+inTandem runs on Linux, macOS, Windows, and WSL. It requires Python 3.12–3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv tool install intandem        # installs `inTandem` (and downloads OpenCode if missing)

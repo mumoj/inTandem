@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import httpx
@@ -8,6 +9,13 @@ import respx
 
 from intandem.notify import Alert, Notifier
 from tests.fakes import event
+
+
+def python_writes(tmp_path: Path, out: Path, expression: str) -> str:
+    """A shell command (``sh`` or ``cmd.exe``) that writes ``expression`` to ``out``."""
+    script = tmp_path / "write.py"
+    script.write_text(f"import os, pathlib\npathlib.Path({str(out)!r}).write_text({expression})\n")
+    return f'"{sys.executable}" "{script}"'
 
 
 def test_only_blocking_events_become_alerts() -> None:
@@ -41,11 +49,12 @@ def test_only_blocking_events_become_alerts() -> None:
 
 async def test_the_command_gets_the_summary_in_its_environment(tmp_path: Path) -> None:
     out = tmp_path / "out.txt"
+    keys = ("INTANDEM_KIND", "INTANDEM_TASK", "INTANDEM_NOTIFY")
     notifier = Notifier(
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command=f'printf "%s|%s|%s" "$INTANDEM_KIND" "$INTANDEM_TASK" "$INTANDEM_NOTIFY" > {out}',
+        command=python_writes(tmp_path, out, f"'|'.join(os.environ[k] for k in {keys!r})"),
     )
     notifier.escalate(Alert("permission.asked", "per_1 wants edit", "ses_1", {"type": "x"}))
     await notifier.drain()
@@ -59,7 +68,7 @@ async def test_a_hung_command_is_killed_not_awaited_forever(tmp_path: Path) -> N
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command="sleep 30",
+        command=f'"{sys.executable}" -c "import time; time.sleep(30)"',
         timeout=0.2,
     )
     notifier.escalate(Alert("hung", "nothing for 300s"))
@@ -104,7 +113,7 @@ async def test_an_event_too_big_for_the_environment_still_runs_the_command(tmp_p
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command=f'printf "%s" "$INTANDEM_EVENT" > {out}',
+        command=python_writes(tmp_path, out, "os.environ['INTANDEM_EVENT']"),
     )
     payload = {"diff": "x" * 200_000}
     notifier.escalate(Alert("permission.asked", "per_1 wants edit", "ses_1", payload))

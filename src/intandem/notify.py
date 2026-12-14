@@ -17,6 +17,7 @@ import contextlib
 import json
 import logging
 import os
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,8 +29,9 @@ from intandem.backend.events import BackendEvent, EventType
 
 log = logging.getLogger(__name__)
 
-MAX_EVENT_BYTES = 64 * 1024
-"""Payload limit to stay well under Linux's 128 KiB per-env-var limit."""
+MAX_EVENT_BYTES = 16 * 1024 if sys.platform == "win32" else 64 * 1024
+"""Payload limit to stay well under the OS's environment limit: 128 KiB per variable on
+Linux, 32,767 characters for the whole environment block on Windows."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,6 +13,7 @@ import respx
 from pydantic import SecretStr
 from typer.testing import CliRunner
 
+from intandem import procs
 from intandem.bridge.manifest import Manifest
 from intandem.cli import app, render
 from intandem.supervisor.activity import Activity, ActivityReport
@@ -95,6 +98,7 @@ def test_attach_hands_the_terminal_to_opencode(
 ) -> None:
     respx.get(f"{URL}/status").respond(json=STATUS)
     calls: list[tuple[str, list[str], dict[str, str]]] = []
+    monkeypatch.setattr(procs, "WINDOWS", False)
     monkeypatch.setattr(os, "execvpe", lambda *call: calls.append(call))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
 
     code, _ = invoke(state_root, "attach")
@@ -114,6 +118,31 @@ def test_attach_hands_the_terminal_to_opencode(
     assert env["OPENCODE_SERVER_PASSWORD"] == "ocpw"
     assert env["OPENCODE_PASSWORD"] == "ocpw"
     assert "ocpw" not in argv
+
+
+@respx.mock
+def test_attach_on_windows_runs_opencode_as_a_child(
+    state_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    respx.get(f"{URL}/status").respond(json=STATUS)
+    calls: list[tuple[list[str], dict[str, str]]] = []
+
+    def run(
+        argv: list[str], *, env: dict[str, str], check: bool
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append((argv, env))
+        return subprocess.CompletedProcess(argv, 3)
+
+    monkeypatch.setattr(procs, "WINDOWS", True)
+    monkeypatch.setattr(shutil, "which", lambda name: rf"C:\npm\{name}.cmd")  # pyright: ignore[reportUnknownLambdaType]
+    monkeypatch.setattr(subprocess, "run", run)
+
+    code, _ = invoke(state_root, "attach")
+
+    assert code == 3
+    ((argv, env),) = calls
+    assert argv[:2] == [r"C:\npm\opencode.cmd", "attach"]
+    assert env["OPENCODE_PASSWORD"] == "ocpw"
 
 
 @respx.mock

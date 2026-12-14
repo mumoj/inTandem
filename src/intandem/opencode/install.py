@@ -35,6 +35,10 @@ def install_dir() -> Path:
     return Path.home() / ".opencode" / "bin"
 
 
+def binary_name() -> str:
+    return "opencode.exe" if sys.platform == "win32" else "opencode"
+
+
 def asset_name(system: str | None = None, machine: str | None = None) -> str:
     """Return the GitHub release asset filename for the given platform and architecture."""
     system = (system or sys.platform).lower()
@@ -48,7 +52,10 @@ def asset_name(system: str | None = None, machine: str | None = None) -> str:
         return f"opencode-linux-{arch}{variant}{libc}.tar.gz"
     if system == "darwin":
         return f"opencode-darwin-{arch}.zip"
-    raise InstallError(f"inTandem installs OpenCode on Linux and macOS, not {system}")
+    if system == "win32":
+        variant = "-baseline" if arch == "x64" and not _has_avx2() else ""
+        return f"opencode-windows-{arch}{variant}.zip"
+    raise InstallError(f"inTandem installs OpenCode on Linux, macOS and Windows, not {system}")
 
 
 def install(version: str = INSTALL_VERSION, *, http: httpx.Client | None = None) -> Path:
@@ -69,9 +76,9 @@ def install(version: str = INSTALL_VERSION, *, http: httpx.Client | None = None)
     actual = hashlib.sha256(archive).hexdigest()
     if actual != expected:
         raise InstallError(f"{name} failed its checksum: expected {expected}, got {actual}")
-    target = install_dir() / "opencode"
+    target = install_dir() / binary_name()
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial = target.with_name(f"opencode.{os.getpid()}.partial")
+    partial = target.with_name(f"{target.name}.{os.getpid()}.partial")
     try:
         partial.write_bytes(_extract(name, archive))
         partial.chmod(partial.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -103,8 +110,9 @@ def _expected_digest(sums: str, name: str) -> str:
 def _extract(name: str, archive: bytes) -> bytes:
     """Extract the ``opencode`` binary from an in-memory ``.zip`` or ``.tar.gz`` archive."""
     if name.endswith(".zip"):
+        wanted = {"opencode", "opencode.exe"}
         with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-            member = next((n for n in bundle.namelist() if Path(n).name == "opencode"), None)
+            member = next((n for n in bundle.namelist() if Path(n).name in wanted), None)
             if member is None:
                 raise InstallError(f"{name} holds no opencode binary")
             return bundle.read(member)
@@ -122,6 +130,13 @@ def _is_musl() -> bool:
 
 
 def _has_avx2() -> bool:
+    if sys.platform == "win32":
+        import ctypes
+
+        pf_avx2_instructions_available = 40
+        return bool(
+            ctypes.windll.kernel32.IsProcessorFeaturePresent(pf_avx2_instructions_available)
+        )
     try:
         return "avx2" in Path("/proc/cpuinfo").read_text()
     except OSError:

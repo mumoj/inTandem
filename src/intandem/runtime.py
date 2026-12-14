@@ -128,7 +128,9 @@ async def make_backend(
         # Lazy import because the claude extra is optional.
         from intandem.claude.backend import ClaudeCodeBackend
 
-        backend = ClaudeCodeBackend(settings.task_dir, cli=settings.claude_bin)
+        backend = ClaudeCodeBackend(
+            settings.task_dir, cli=settings.claude_bin, effort=settings.effort
+        )
         await stack.enter_async_context(backend)
         await backend.health()  # Fail at startup if the CLI is missing.
         return backend, None, None

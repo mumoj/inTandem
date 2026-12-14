@@ -331,8 +331,8 @@ function setState(cls, label) {
 function renderOverview(o) {
   const s = o.status;
   const a = s.activity;
-  document.title = "inTandem · " + (s.task_dir.split("/").filter(Boolean).pop() || "task");
-  $("task").textContent = s.task_dir.split("/").filter(Boolean).pop() || s.task_dir;
+  document.title = "inTandem · " + (s.task_dir.split(/[\\/]/).filter(Boolean).pop() || "task");
+  $("task").textContent = s.task_dir.split(/[\\/]/).filter(Boolean).pop() || s.task_dir;
   $("task").title = s.task_dir;
   $("spec").textContent = s.spec_id || "-";
   $("model").textContent = s.model || "default";

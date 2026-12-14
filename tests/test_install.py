@@ -30,6 +30,7 @@ def _tarball(content: bytes) -> bytes:
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() on Windows
     monkeypatch.delenv(installer.NO_INSTALL, raising=False)
     monkeypatch.setattr(installer, "asset_name", lambda: "opencode-linux-x64.tar.gz")
     return tmp_path
@@ -55,9 +56,17 @@ def test_linux_picks_the_variant_this_cpu_and_libc_need(monkeypatch: pytest.Monk
     assert installer.asset_name("linux", "aarch64") == "opencode-linux-arm64.tar.gz"
 
 
-def test_windows_and_unknown_processors_are_refused() -> None:
-    with pytest.raises(installer.InstallError, match="Linux and macOS"):
-        installer.asset_name("win32", "x86_64")
+def test_windows_picks_the_windows_zip(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(installer, "_has_avx2", lambda: True)
+    assert installer.asset_name("win32", "AMD64") == "opencode-windows-x64.zip"
+    assert installer.asset_name("win32", "ARM64") == "opencode-windows-arm64.zip"
+    monkeypatch.setattr(installer, "_has_avx2", lambda: False)
+    assert installer.asset_name("win32", "AMD64") == "opencode-windows-x64-baseline.zip"
+
+
+def test_unknown_systems_and_processors_are_refused() -> None:
+    with pytest.raises(installer.InstallError, match="freebsd"):
+        installer.asset_name("freebsd14", "x86_64")
     with pytest.raises(installer.InstallError, match="riscv64"):
         installer.asset_name("linux", "riscv64")
 
@@ -73,7 +82,7 @@ def test_a_verified_download_lands_executable_in_the_usual_place(home: Path) -> 
 
     path = installer.install(http=httpx.Client())
 
-    assert path == home / ".opencode" / "bin" / "opencode"
+    assert path == home / ".opencode" / "bin" / installer.binary_name()
     assert path.read_bytes() == b"#!/bin/sh\necho opencode\n"
     assert os.access(path, os.X_OK)
 
@@ -84,7 +93,7 @@ def test_a_download_that_fails_its_checksum_is_not_installed(home: Path) -> None
     respx.get(f"{BASE}/opencode-linux-x64.tar.gz").respond(content=_tarball(b"tampered"))
     with pytest.raises(installer.InstallError, match="checksum"):
         installer.install(http=httpx.Client())
-    assert not (home / ".opencode" / "bin" / "opencode").exists()
+    assert not (home / ".opencode" / "bin" / installer.binary_name()).exists()
 
 
 def test_install_can_be_switched_off(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -783,15 +783,23 @@ for line in sys.stdin:
 """
 
 
+def fake_cli(path: Path, script: Path) -> str:
+    """An executable at ``path`` running ``script`` with its arguments: a ``.cmd`` on Windows."""
+    if sys.platform == "win32":
+        path = path.with_suffix(".cmd")
+        path.write_text(f'@"{sys.executable}" "{script}" %*\r\n')
+    else:
+        path.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
+        path.chmod(0o755)
+    return str(path)
+
+
 @pytest.fixture
 def scripted_agy(tmp_path: Path) -> str:
     """An ``agy`` whose ``acp`` subcommand is ``SCRIPT``."""
     script = tmp_path / "agent.py"
     script.write_text(SCRIPT)
-    binary = tmp_path / "agy"
-    binary.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}"\n')
-    binary.chmod(0o755)
-    return str(binary)
+    return fake_cli(tmp_path / "agy", script)
 
 
 async def test_the_stdio_transport_speaks_ndjson_both_ways(
@@ -884,17 +892,17 @@ def test_serve_passes_the_antigravity_options(
 def test_list_models_for_antigravity_runs_agy_models(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    binary = tmp_path / "agy"
-    binary.write_text(
-        "#!/bin/sh\n"
-        '[ "$1" = models ] || exit 2\n'
-        "printf 'Fetching available models...\\r'\n"
-        "printf 'gemini-4-neon-high\\tGemini 4 Neon (High)\\n'\n"
-        "printf 'gemini-3.8-flash-low\\tGemini 3.8 Flash (Low)\\n\\n'\n"
-        "printf 'claude-sonnet-5-5-high\\tClaude Sonnet 5.5 (High)\\n'\n"
+    script = tmp_path / "models.py"
+    script.write_text(
+        "import sys\n"
+        "if sys.argv[1:] != ['models']:\n"
+        "    sys.exit(2)\n"
+        "sys.stdout.write('Fetching available models...\\r'\n"
+        "    'gemini-4-neon-high\\tGemini 4 Neon (High)\\n'\n"
+        "    'gemini-3.8-flash-low\\tGemini 3.8 Flash (Low)\\n\\n'\n"
+        "    'claude-sonnet-5-5-high\\tClaude Sonnet 5.5 (High)\\n')\n"
     )
-    binary.chmod(0o755)
-    monkeypatch.setenv("INTANDEM_ANTIGRAVITY_BIN", str(binary))
+    monkeypatch.setenv("INTANDEM_ANTIGRAVITY_BIN", fake_cli(tmp_path / "agy", script))
     out = mcp_server.list_models(harness="antigravity")
     assert out["harness"] == "antigravity"
     assert out["models"] == ["gemini-4-neon-high", "gemini-3.8-flash-low", "claude-sonnet-5-5-high"]

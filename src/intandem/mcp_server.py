@@ -19,6 +19,7 @@ import functools
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -57,8 +58,8 @@ from intandem.opencode.server import resolve_binary
 from intandem.supervisor.supervisor import Pending, StatusReport, WaitReason
 
 INSTRUCTIONS = """\
-inTandem runs a cheaper implementer model in OpenCode while you plan and review.
-You write specs; it writes the code. Do not do its work, and do not take its word.
+inTandem delegates tasks to an implementer (OpenCode, Claude Code, Antigravity, or Codex)
+while you coordinate specs and present outcomes clearly to the user.
 
 Loop:
 1. submit_spec with one outcome, the files it may touch, and how to check it is done.
@@ -70,9 +71,13 @@ Loop:
    `harness="antigravity"` runs the Antigravity CLI, agy (bare agy model IDs; `agent`
    is its mode: default, accept-edits, auto or plan); `harness="codex"` runs the Codex
    CLI over `codex app-server` (bare model IDs or openai/<model>; no `agent`).
-2. wait, and act on `reason` (`next_step` says what to do). On `timeout`, wait again.
-3. On `result`, review: the result is a claim. Check get_result's diff, read the
-   files, run the tests yourself. Then correct (send_directive) or move on (next spec).
+2. Run wait (or wait_any) in the background so it does not block the user's interface
+   (use async/background execution where supported, or background `inTandem --task <name> wait`
+   when MCP calls run synchronously), then act on `reason` (`next_step` says what to do).
+   On `timeout`, wait again.
+3. On `result`, fetch get_result and present the implementer's summary and changed files
+   clearly for the user to review (only re-run checks or send a `send_directive` if the
+   user asks or something is clearly broken).
 4. On `blocked`, get_pending, then reply_permission or answer_question. Never allow an
    edit to a protected file.
 5. finish when the task is done.
@@ -90,7 +95,9 @@ Parallel work, for independent pieces of one task:
 """
 
 NEXT_STEP: dict[WaitReason, str] = {
-    WaitReason.RESULT: "Review: get_result, then read the changed files and run the tests.",
+    WaitReason.RESULT: (
+        "Call get_result and present the implementer's summary for the user to review."
+    ),
     WaitReason.TURN_ENDED: "The turn ended without a result: read get_messages, then "
     "send_directive or say.",
     WaitReason.BLOCKED: "get_pending, then reply_permission or answer_question.",
@@ -403,10 +410,10 @@ ANTIGRAVITY_MODES = ("default", "accept-edits", "auto", "plan")
 def _antigravity_models() -> dict[str, Any]:
     """Run ``agy models`` and return available model IDs along with Antigravity modes."""
     binary = os.environ.get("INTANDEM_ANTIGRAVITY_BIN", "agy")
+    # `which` also finds a `.cmd` shim on Windows, which subprocess alone would not.
+    argv = [shutil.which(binary) or binary, "models"]
     try:
-        done = subprocess.run(
-            [binary, "models"], capture_output=True, text=True, timeout=60, check=False
-        )
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ToolError(f"could not run {binary}: {exc}") from exc
     if done.returncode != 0:

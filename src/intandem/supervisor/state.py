@@ -8,7 +8,6 @@ were already delivered before resending them.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import os
 import time
@@ -18,6 +17,8 @@ from types import TracebackType
 from typing import IO, Any, Literal, Self
 
 from pydantic import BaseModel, Field
+
+from intandem import procs
 
 
 class SpecStatus(StrEnum):
@@ -87,12 +88,29 @@ class StateError(RuntimeError):
     """Raised when the state file is unreadable or belongs to another task directory."""
 
 
+def _replace(source: Path, target: Path) -> None:
+    """Rename ``source`` over ``target``.
+
+    Windows refuses while another process has ``target`` open, as a reader of a
+    manifest briefly does, so retry there for up to about a second.
+    """
+    for _ in range(20 if procs.WINDOWS else 0):
+        try:
+            source.replace(target)
+        except PermissionError:
+            time.sleep(0.05)
+        else:
+            return
+    source.replace(target)
+
+
 def write_private(path: Path, text: str) -> None:
     """Atomically write ``text`` to ``path`` with 0600 permissions.
 
     Writes to a sibling temp file created with mode 0600 (important because
     manifests contain bearer tokens), fsyncs it, and renames it into place so a
-    crash cannot leave a half-written file.
+    crash cannot leave a half-written file. Windows ignores the mode; files
+    under the user's profile are private through its default ACLs instead.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
@@ -102,12 +120,13 @@ def write_private(path: Path, text: str) -> None:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-        temporary.replace(path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        _replace(temporary, path)
+        if not procs.WINDOWS:  # Windows cannot open a directory to fsync it.
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         with contextlib.suppress(FileNotFoundError):
             temporary.unlink()
@@ -135,7 +154,9 @@ class StateStore:
 
 
 class SupervisorLock:
-    """Non-blocking ``flock`` lock ensuring only one supervisor runs per task directory.
+    """Non-blocking file lock ensuring only one supervisor runs per task directory.
+
+    Uses ``flock``, or ``msvcrt.locking`` on Windows.
 
     The kernel automatically releases the lock if the process crashes, so stale
     lock files cannot block future runs.
@@ -148,11 +169,9 @@ class SupervisorLock:
     def __enter__(self) -> Self:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         stream = self.path.open("a+", encoding="utf-8")
-        try:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
+        if not procs.try_lock(stream):
             stream.close()
-            raise RuntimeError(f"another supervisor already owns {self.path.parent}") from exc
+            raise RuntimeError(f"another supervisor already owns {self.path.parent}")
         stream.seek(0)
         stream.truncate()
         stream.write(json.dumps({"pid": os.getpid(), "acquired": time.time()}) + "\n")
@@ -167,7 +186,7 @@ class SupervisorLock:
         traceback: TracebackType | None,
     ) -> None:
         if self._stream is not None:
-            fcntl.flock(self._stream.fileno(), fcntl.LOCK_UN)
+            procs.unlock(self._stream)
             self._stream.close()
             self._stream = None
 

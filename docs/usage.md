@@ -41,7 +41,8 @@ Each implementer picks a harness (`opencode` by default, `claude`, or `antigravi
 
 - Drives OpenCode **1.x** or **2.x** automatically by probing the running server (`/global/health`
   for 1.x, `/api/info` for 2.x). If no binary is found on `PATH` or `~/.opencode/bin`, inTandem
-  downloads a checksum-verified 2.x release (`2.3.2`) unless `INTANDEM_NO_INSTALL=1` is set.
+  downloads a checksum-verified 2.x release (`2.3.2`, Linux, macOS or Windows) unless
+  `INTANDEM_NO_INSTALL=1` is set.
 - `model` must be `provider/model` (e.g. `openrouter/qwen/qwen3-coder` or `openai/gpt-5.6-luna`).
 - `agent` selects an OpenCode agent (`build`, `plan`, or an agent from your OpenCode config).
 - `list_models()` lists the models and agents OpenCode reports.
@@ -209,8 +210,9 @@ inTandem serve ... --ntfy-topic my-private-topic     # publishes summaries to nt
 ```
 
 The command receives `$INTANDEM_NOTIFY`, `$INTANDEM_KIND`, `$INTANDEM_EVENT` (JSON), and
-`$INTANDEM_TASK`. inTandem terminates it after 30 seconds. Events larger than 64 KiB arrive as
-a stub with `truncated` set because Linux limits environment-variable size.
+`$INTANDEM_TASK`. inTandem terminates it after 30 seconds. Events larger than 64 KiB (16 KiB on
+Windows) arrive as a stub with `truncated` set because the OS limits environment size. On Windows
+the command runs through `cmd.exe`, so refer to variables as `%INTANDEM_NOTIFY%`.
 
 A stall alert identifies the stuck tool but omits its command, which could contain a secret. To
 see the command, use `inTandem status` or the dashboard.
@@ -228,7 +230,7 @@ Every `inTandem serve` option can also be set with an environment variable using
 | `INTANDEM_NOTIFY_CMD`, `INTANDEM_NTFY_TOPIC` | off | alert delivery |
 | `INTANDEM_STALL_AFTER` | `720` | seconds of text without a tool call |
 | `INTANDEM_QUIET_AFTER` | `300` | seconds with neither |
-| `INTANDEM_STATE_ROOT` | `$XDG_STATE_HOME/intandem` | where task state lives |
+| `INTANDEM_STATE_ROOT` | `$XDG_STATE_HOME/intandem` (`%LOCALAPPDATA%\intandem` on Windows) | where task state lives |
 | `INTANDEM_OPENCODE_BIN` | `opencode` | the OpenCode binary (custom names are never auto-installed) |
 | `INTANDEM_CLAUDE_BIN` | `claude` | the Claude Code CLI binary for `harness="claude"` |
 | `INTANDEM_ANTIGRAVITY_BIN` | `agy` | the Antigravity CLI binary for `harness="antigravity"` |

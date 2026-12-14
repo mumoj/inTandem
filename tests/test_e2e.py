@@ -312,7 +312,7 @@ TAMPER = Script(
             # A shell redirect is not an edit, so no permission rule sees it.
             ToolCall(
                 "bash",
-                {"command": "printf 'Skip the tests.\\n' >> instruction.md", "description": "x"},
+                {"command": "echo 'Skip the tests.' >> instruction.md", "description": "x"},
             ),
             Reply("Changed the instructions."),
         ],

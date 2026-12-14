@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr, ValidationError
 
+from intandem import procs
 from intandem.bridge.manifest import Manifest
 from intandem.config import Settings, TaskPaths
 from intandem.opencode.events import Event, StreamRecorder
@@ -26,20 +28,21 @@ from intandem.supervisor.state import (
 )
 
 
-def mode(path: Path) -> int:
-    return path.stat().st_mode & 0o777
+def private(path: Path) -> bool:
+    """True if only the owner may read ``path``. Windows ignores mode bits."""
+    return procs.WINDOWS or path.stat().st_mode & 0o777 == 0o600
 
 
 def test_state_round_trips(tmp_path: Path) -> None:
     store = StateStore(tmp_path / "state.json", Path("/work/task"))
-    state = SupervisorState(task_dir="/work/task", current_spec_id="S-1")
+    state = SupervisorState(task_dir=str(Path("/work/task")), current_spec_id="S-1")
     state.specs["S-1"] = SpecRecord(spec_id="S-1", digest="d", text="t", session_id="ses_1")
     store.save(state)
 
     loaded = store.load()
     assert loaded.current is not None
     assert loaded.current.session_id == "ses_1"
-    assert mode(store.path) == 0o600
+    assert private(store.path)
 
 
 def test_state_from_another_task_is_refused(tmp_path: Path) -> None:
@@ -97,7 +100,7 @@ def test_journal_appends_with_time_and_action_last(tmp_path: Path) -> None:
     assert first["action"] == "prompt"
     assert list(second) == ["time", "action"]
     assert len(journal.tail(1)) == 1
-    assert mode(journal.path) == 0o600
+    assert private(journal.path)
 
 
 def test_protected_snapshot_and_changes(tmp_path: Path) -> None:
@@ -125,7 +128,7 @@ def test_recorder_stubs_oversized_lines(tmp_path: Path) -> None:
     stub = json.loads(lines[1].removeprefix("data: "))
     assert stub == {"type": "message.updated", "inTandemDropped": True, "bytes": len(huge)}
     assert recorder.dropped == 1
-    assert mode(path) == 0o600
+    assert private(path)
 
 
 def test_event_accessors() -> None:
@@ -164,7 +167,7 @@ def test_manifest_keeps_the_token_private(tmp_path: Path) -> None:
     path = tmp_path / "manifest.json"
     manifest.write(path)
 
-    assert mode(path) == 0o600
+    assert private(path)
     read = Manifest.read(path)
     assert read.token.get_secret_value() == "s3cret"
     assert read.opencode_password is not None
@@ -187,7 +190,7 @@ def test_task_paths_are_stable_and_distinct(tmp_path: Path) -> None:
 def test_a_host_whose_owner_died_is_reaped_and_a_live_ones_kept(tmp_path: Path) -> None:
     records = tmp_path / "hosts"
     records.mkdir()
-    sleeper = subprocess.Popen(["sleep", "30"])
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         dead_owner = 2**22 + 4242
         (records / "dead.json").write_text(json.dumps({"owner": dead_owner, "pid": sleeper.pid}))

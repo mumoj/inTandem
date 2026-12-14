@@ -30,7 +30,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, Literal, Self, cast
 
 from intandem.backend.diff import git_diff, git_head
 from intandem.backend.errors import BackendError, NotFoundError
@@ -126,12 +126,14 @@ class ClaudeCodeBackend:
         cwd: Path,
         *,
         cli: str = "claude",
+        effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None,
         client_factory: ClientFactory | None = None,
         partial_messages: bool = True,
     ) -> None:
         require_sdk()
         self.cwd = cwd.expanduser().resolve()
         self.cli = cli
+        self.effort: Literal["low", "medium", "high", "xhigh", "max"] | None = effort
         self._factory = client_factory or default_client
         self._partial = partial_messages
         self._sessions: dict[str, _Session] = {}
@@ -463,6 +465,7 @@ class ClaudeCodeBackend:
             cwd=self.cwd,
             cli_path=self._cli_path(),
             model=model,
+            effort=self.effort,
             # Assign an explicit session UUID so we can resume it after reconnecting.
             session_id=None if session.connected_before else session.sdk_session_id,
             resume=session.sdk_session_id if session.connected_before else None,

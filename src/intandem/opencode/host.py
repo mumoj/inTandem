@@ -2,8 +2,9 @@
 
 Starting OpenCode takes several seconds and significant memory, so a single
 server is shared across all OpenCode tasks in a session (each scoped to its own
-directory). It is stopped on shutdown, and on Linux ``PR_SET_PDEATHSIG`` ensures
-the kernel terminates it if the parent exits unexpectedly.
+directory). It is stopped on shutdown. If the parent exits unexpectedly,
+``PR_SET_PDEATHSIG`` on Linux, or a kill-on-close job object on Windows, makes
+the OS terminate it.
 
 This module uses synchronous subprocess and threading primitives because it is
 invoked from both MCP worker threads and lifespan hooks.
@@ -26,6 +27,7 @@ from pathlib import Path
 
 import httpx
 
+from intandem import procs
 from intandem.opencode.server import Version, free_port, probe_version, require_supported
 from intandem.supervisor.state import write_private
 
@@ -61,6 +63,7 @@ class SharedHost:
     version: Version | None = field(default=None, init=False)
     _ready: threading.Event = field(default_factory=threading.Event, init=False)
     _failure: str | None = field(default=None, init=False)
+    _tree: procs.ProcessTree | None = field(default=None, init=False)
 
     @property
     def url(self) -> str:
@@ -75,7 +78,8 @@ class SharedHost:
 
         ``die_with_parent`` binds child lifetime to the calling thread via
         ``PR_SET_PDEATHSIG``, so it should only be enabled from a long-lived
-        thread (such as the main thread).
+        thread (such as the main thread). On Windows it binds the child's
+        process tree to this process instead.
         """
         self.log_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         # OpenCode 1.x reads OPENCODE_SERVER_PASSWORD; 2.x reads OPENCODE_PASSWORD.
@@ -85,7 +89,7 @@ class SharedHost:
             "OPENCODE_PASSWORD": self.password,
         }
         argv = [self.binary, "serve", "--hostname", "127.0.0.1", "--port", str(self.port)]
-        on_fork = _die_with_parent if die_with_parent and sys.platform == "linux" else None
+        on_fork = _die_with_parent if die_with_parent and sys.platform.startswith("linux") else None
         with self.log_path.open("ab") as log:
             self.process = subprocess.Popen(
                 argv,
@@ -97,6 +101,9 @@ class SharedHost:
                 # prctl is async-signal-safe between fork and exec.
                 preexec_fn=on_fork,
             )
+        if procs.WINDOWS:
+            self._tree = procs.ProcessTree(kill_on_close=die_with_parent)
+            self._tree.attach(self.process.pid)
         write_private(
             self.record,
             json.dumps({"owner": os.getpid(), "pid": self.process.pid, "url": self.url}) + "\n",
@@ -149,12 +156,17 @@ class SharedHost:
                         auth=("opencode", self.password),
                         timeout=timeout / 2,
                     )
-            process.terminate()
+            # On Windows, end the whole tree: the PID may be an npm `.cmd` shim's cmd.exe.
+            if self._tree is None or not self._tree.terminate():
+                process.terminate()
             try:
                 process.wait(timeout)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+        if self._tree is not None:
+            self._tree.close()
+            self._tree = None
         with contextlib.suppress(FileNotFoundError):
             self.record.unlink()
 
@@ -169,9 +181,9 @@ def reap_orphans(records: Path) -> list[int]:
         except (OSError, ValueError, KeyError, TypeError):
             path.unlink(missing_ok=True)
             continue
-        if _alive(owner):
+        if procs.pid_alive(owner):
             continue
-        if _alive(pid) and _is_opencode(pid):
+        if procs.pid_alive(pid) and _is_opencode(pid):
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
                 reaped.append(pid)
@@ -179,18 +191,11 @@ def reap_orphans(records: Path) -> list[int]:
     return reaped
 
 
-def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def _is_opencode(pid: int) -> bool:
     """Verify ``pid`` is actually an ``opencode serve`` process in case the PID was recycled."""
+    if procs.WINDOWS:
+        # A `.cmd` shim's cmd.exe is not matched; its tree died with its job's owner.
+        return procs.image_name(pid) == "opencode"
     try:
         cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     except OSError:

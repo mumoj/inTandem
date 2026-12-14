@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
@@ -18,8 +19,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 def default_state_root() -> Path:
-    """Return ``$XDG_STATE_HOME/intandem`` for storing logs and resumable state."""
-    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    """Return ``$XDG_STATE_HOME/intandem`` for storing logs and resumable state.
+
+    Without ``XDG_STATE_HOME``, uses ``~/.local/state``, or ``%LOCALAPPDATA%`` on Windows.
+    """
+    base = os.environ.get("XDG_STATE_HOME")
+    if not base and sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA")
+    base = base or str(Path.home() / ".local" / "state")
     return Path(base) / "intandem"
 
 
@@ -33,6 +40,9 @@ class Settings(BaseSettings):
 
     model: str | None = None
     """Model in ``provider/model`` format. When ``None``, uses the harness default."""
+
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    """Reasoning effort for harnesses that support it (e.g. ``claude``)."""
 
     harness: Literal["opencode", "claude", "antigravity", "codex"] = "opencode"
     """Implementer harness: OpenCode, Claude Code (via the Agent SDK), the

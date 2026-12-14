@@ -49,6 +49,11 @@ to `shell` and `filePath` to `path`), so the same suite covers both majors: prot
 questions/forms, corrections, a second spec, shell edits caught by the hash guard, and supervisor
 restart recovery.
 
+The unit and E2E suites also pass on native Windows (with Git for Windows on `PATH`; OpenCode's
+shell tool there is PowerShell, so scripted shell commands stick to syntax `sh`, `cmd` and
+PowerShell share). CI runs the unit tests on `windows-latest` and type-checks the Windows-only
+branches with `pyright --pythonplatform Windows`.
+
 ### Claude Code E2E smoke test (`tests/test_claude_e2e.py`)
 
 Opt-in because it runs against your own Claude subscription (`claude auth login`):
