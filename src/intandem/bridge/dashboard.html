@@ -13,9 +13,9 @@
     --alert: #c2410c; --bad: #cf222e;
     --diff-add-bg: #e6ffec; --diff-add-num: #ccffd8; --diff-del-bg: #ffebe9; --diff-del-num: #ffd7d5;
     --diff-hunk-bg: #ddf4ff; --diff-hunk-ink: #0969da;
-    --scrollbar-thumb: #248240; --scrollbar-track: #edf4ef;
+    --scrollbar-thumb: #b8860b; --scrollbar-track: #f5f0e0;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    accent-color: var(--ok);
+    accent-color: var(--warn);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
   @media (prefers-color-scheme: dark) {
@@ -26,30 +26,30 @@
       --diff-add-bg: rgba(46, 160, 67, 0.16); --diff-add-num: rgba(46, 160, 67, 0.28);
       --diff-del-bg: rgba(248, 81, 73, 0.16); --diff-del-num: rgba(248, 81, 73, 0.28);
       --diff-hunk-bg: rgba(56, 139, 253, 0.15); --diff-hunk-ink: #79c0ff;
-      --scrollbar-thumb: #38a857; --scrollbar-track: #16201a;
+      --scrollbar-thumb: #d4a017; --scrollbar-track: #1a1810;
     }
   }
   @media (prefers-contrast: more) {
-    :root { --scrollbar-thumb: #0e5a24; --scrollbar-track: #ffffff; }
+    :root { --scrollbar-thumb: #8b6914; --scrollbar-track: #ffffff; }
   }
   @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root { --scrollbar-thumb: #5fe07f; --scrollbar-track: #0d1117; }
+    :root { --scrollbar-thumb: #f0c040; --scrollbar-track: #0d1117; }
   }
-  #messages, .timeline, pre, .diff-body, .msg .text {
+  #messages, .timeline, pre, .diff-body, .msg .text, .md-body {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     scrollbar-width: thin;
   }
   @supports not (scrollbar-color: auto) {
-    #messages, .timeline, pre, .diff-body, .msg .text { scrollbar-width: auto; }
+    #messages, .timeline, pre, .diff-body, .msg .text, .md-body { scrollbar-width: auto; }
     #messages::-webkit-scrollbar, .timeline::-webkit-scrollbar,
     pre::-webkit-scrollbar, .diff-body::-webkit-scrollbar,
-    .msg .text::-webkit-scrollbar { width: 8px; height: 8px; }
+    .msg .text::-webkit-scrollbar, .md-body::-webkit-scrollbar { width: 8px; height: 8px; }
     #messages::-webkit-scrollbar-track, .timeline::-webkit-scrollbar-track,
     pre::-webkit-scrollbar-track, .diff-body::-webkit-scrollbar-track,
-    .msg .text::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 999px; }
+    .msg .text::-webkit-scrollbar-track, .md-body::-webkit-scrollbar-track { background: var(--scrollbar-track); border-radius: 999px; }
     #messages::-webkit-scrollbar-thumb, .timeline::-webkit-scrollbar-thumb,
     pre::-webkit-scrollbar-thumb, .diff-body::-webkit-scrollbar-thumb,
-    .msg .text::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+    .msg .text::-webkit-scrollbar-thumb, .md-body::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
   }
   * { box-sizing: border-box; }
   body {
@@ -84,6 +84,8 @@
   body.stopped #abort, body.stopped #needs { display: none !important; }
   .s-working::before { animation: pulse 1.4s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .25; } }
+  @keyframes highlight-pulse { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .highlight-flash { animation: highlight-pulse 1.2s ease-out; }
   .headline { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
   .sub { color: var(--muted); margin: 0; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
@@ -106,11 +108,28 @@
   button.danger { color: var(--bad); }
   button:disabled { opacity: .5; cursor: default; }
   input[type=text] { font: inherit; flex: 1; min-width: 160px; padding: 6px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
-  .msg { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 10px 0; }
+  /* -- Spec block ---------------------------------------------------------- */
+  .spec-card { border-color: var(--accent); }
+  .spec-header { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .spec-header .spec-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); font-weight: 650; margin: 0; flex-shrink: 0; }
+  .spec-header .spec-id-badge { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ink); background: var(--soft); padding: 2px 8px; border-radius: 5px; }
+  .spec-header .spacer { flex: 1; }
+  .spec-header .spec-chev { color: var(--muted); font-size: 11px; transition: transform 0.15s; }
+  .spec-body { margin-top: 10px; }
+  .spec-body .md-body { max-height: 300px; overflow-y: auto; }
+  .spec-tl-link { font-size: 11px; color: var(--muted); cursor: pointer; border: none; background: none; padding: 0 4px; font-family: inherit; }
+  .spec-tl-link:hover { color: var(--accent); }
+  /* -- Messages / Implementer pane ---------------------------------------- */
+  .msg { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 10px 0; position: relative; }
   .msg.assistant { border-color: var(--work); }
   .msg.user { border-color: var(--accent); }
-  .msg .who { font-size: 12px; color: var(--muted); font-weight: 600; }
-  .msg .text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+  .msg.user.boilerplate { opacity: 0.5; border-color: var(--line); }
+  .msg .who { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .msg .text { overflow-wrap: anywhere; }
+  .msg .text.collapsed { max-height: 160px; overflow: hidden; mask-image: linear-gradient(180deg, #000 70%, transparent); }
+  .msg .text-toggle { font-size: 11px; color: var(--accent); cursor: pointer; border: none; background: none; padding: 2px 0; font-family: inherit; }
+  .tl-jump { font-size: 11px; color: var(--muted); cursor: pointer; border: none; background: none; padding: 0 2px; font-family: inherit; flex-shrink: 0; }
+  .tl-jump:hover { color: var(--accent); }
   .tools { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
   .tool-call { border: 1px solid var(--line); border-radius: 7px; background: var(--soft); overflow: hidden; }
   .tool-call > summary {
@@ -126,6 +145,15 @@
   .tool-call .t-body { border-top: 1px solid var(--line); background: var(--panel); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
   .tool-call .t-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
   .tool-call pre { margin: 2px 0 0; max-height: 220px; font-size: 11.5px; }
+  /* -- Implementer header controls ---------------------------------------- */
+  .impl-head { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+  .impl-head h2 { margin: 0; flex-shrink: 0; }
+  .impl-badge { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--soft); color: var(--muted); font-family: var(--mono); }
+  .impl-controls { display: flex; gap: 4px; margin-left: auto; }
+  .impl-controls button { font-size: 11px; padding: 2px 8px; border-radius: 5px; }
+  .impl-controls button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .impl-controls button:not(.active) { background: var(--soft); color: var(--muted); border-color: var(--line); }
+  /* -- Result ------------------------------------------------------------- */
   .result-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
   .verdict {
     display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px;
@@ -140,7 +168,7 @@
     display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.58;
   }
   .result-body p { margin: 0; }
-  .result-body ul { margin: 0; padding-left: 18px; }
+  .result-body ul, .result-body ol { margin: 0; padding-left: 18px; }
   .result-body li { margin: 2px 0; }
   .result-body code { font-family: var(--mono); font-size: 12px; background: var(--panel); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
   .result-body.clamped { max-height: 180px; overflow: hidden; mask-image: linear-gradient(180deg, #000 72%, transparent); }
@@ -153,15 +181,39 @@
     color: var(--muted); padding: 0 9px; font-size: 12px; text-decoration: none; flex-shrink: 0;
   }
   .file-open:hover { color: var(--accent); background: var(--panel); }
+  /* -- Timeline ----------------------------------------------------------- */
   .timeline { list-style: none; margin: 0; padding: 0; max-height: 72vh; overflow: auto; }
-  .timeline li { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; padding: 6px 8px; border-top: 1px solid var(--soft); cursor: pointer; border-radius: 6px; transition: background 0.12s; }
+  .timeline li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--soft); cursor: pointer; border-radius: 6px; transition: background 0.12s; }
   .timeline li:first-child { border-top: 0; }
   .timeline time { color: var(--muted); font-family: var(--mono); font-size: 12px; padding-top: 1px; }
   .timeline .t { overflow-wrap: anywhere; }
   .timeline .d { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .tl-view-link { font-size: 11px; color: var(--muted); cursor: pointer; border: none; background: none; padding: 2px 4px; font-family: inherit; align-self: center; opacity: 0; transition: opacity 0.15s; white-space: nowrap; }
+  .timeline li:hover .tl-view-link { opacity: 1; }
+  .tl-view-link:hover { color: var(--accent); }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
   .k-spec { background: var(--accent); } .k-human { background: var(--alert); } .k-ok { background: var(--ok); }
   .k-bad { background: var(--bad); } .k-work { background: var(--work); }
+  /* -- Markdown rendered content ------------------------------------------ */
+  .md-body { line-height: 1.55; overflow-wrap: anywhere; }
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 { margin: 12px 0 4px; line-height: 1.3; }
+  .md-body h1 { font-size: 17px; font-weight: 700; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+  .md-body h2 { font-size: 15px; font-weight: 650; }
+  .md-body h3 { font-size: 14px; font-weight: 600; }
+  .md-body h4 { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .md-body p { margin: 6px 0; }
+  .md-body ul, .md-body ol { margin: 4px 0; padding-left: 20px; }
+  .md-body li { margin: 2px 0; }
+  .md-body li > ul, .md-body li > ol { margin: 2px 0 2px 0; }
+  .md-body code { font-family: var(--mono); font-size: 12px; background: var(--soft); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); }
+  .md-body pre { margin: 8px 0; }
+  .md-body pre code { display: block; padding: 10px; border: none; background: transparent; border-radius: 0; }
+  .md-body blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  .md-body hr { border: none; border-top: 1px solid var(--line); margin: 10px 0; }
+  .md-body strong { font-weight: 650; }
+  .md-body em { font-style: italic; }
+  .md-body del { text-decoration: line-through; color: var(--muted); }
+  /* -- Files / diff ------------------------------------------------------- */
   .files-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 6px; font-size: 12.5px; color: var(--muted); }
   .files-bar .totals { font-family: var(--mono); display: flex; gap: 8px; align-items: center; }
   .files-bar .add { color: var(--ok); font-weight: 600; }
@@ -231,6 +283,8 @@
   .tool-call.no-detail > summary .chev { visibility: hidden; }
   .t-collapse { border: none; background: none; color: var(--muted); font-size: 11px; cursor: pointer; padding: 2px 0; align-self: flex-end; }
   .t-collapse:hover { color: var(--ink); }
+  /* -- Divider between sections ------------------------------------------- */
+  .section-divider { height: 1px; background: var(--line); margin: 0; border: none; opacity: 0.5; }
 </style>
 </head>
 <body>
@@ -267,6 +321,18 @@
         <span class="sub" id="oc-login"></span>
       </div>
     </section>
+    <section id="spec-section" class="spec-card hidden">
+      <div class="spec-header" id="spec-toggle">
+        <span class="spec-label">Spec</span>
+        <span class="spec-id-badge" id="spec-id-badge">-</span>
+        <span class="spacer"></span>
+        <button class="spec-tl-link hidden" id="spec-tl-link" type="button" title="Jump to timeline">↗ Timeline</button>
+        <span class="spec-chev" id="spec-chev">▾</span>
+      </div>
+      <div class="spec-body" id="spec-body">
+        <div class="md-body" id="spec-md"></div>
+      </div>
+    </section>
     <section id="event-detail" class="hidden">
       <div class="section-head">
         <h2>Event Detail</h2>
@@ -275,11 +341,20 @@
       <div id="event-detail-content"></div>
     </section>
     <section>
-      <h2>Implementer</h2>
+      <div class="impl-head">
+        <h2>Implementer</h2>
+        <span class="impl-badge" id="action-count">0</span>
+        <div class="impl-controls" id="impl-controls">
+          <button type="button" data-filter="all" class="active">All</button>
+          <button type="button" data-filter="actions">Actions</button>
+          <button type="button" data-filter="notes">Notes</button>
+        </div>
+        <button type="button" id="toggle-all-tools" style="font-size:11px;padding:2px 8px;border-radius:5px;margin-left:4px">Expand all</button>
+      </div>
       <div id="messages"><p class="empty">No messages yet.</p></div>
       <div id="jump-latest" class="jump-latest hidden"><button type="button">↓ Jump to latest</button></div>
     </section>
-    <section>
+    <section id="result-section">
       <div class="section-head">
         <h2>Result and changes</h2>
         <a id="review-tab" class="btn review-link" target="_blank" rel="noreferrer">Review &amp; merge ↗</a>
@@ -287,7 +362,6 @@
       <div id="result"><p class="empty">No result for this spec yet.</p></div>
       <div id="diff-bar" class="files-bar hidden"></div>
       <ul class="files" id="diff"></ul>
-      <details id="spec-text-box" class="hidden"><summary>Spec text</summary><pre id="spec-text"></pre></details>
     </section>
   </div>
   <div class="col">
@@ -353,6 +427,204 @@ function clock(t) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
+// ---- XSS-safe DOM Markdown renderer ----------------------------------------
+// Converts Markdown text to a DOM DocumentFragment. No innerHTML with untrusted
+// text. Supports headings, bold, italic, strikethrough, inline code, fenced code
+// blocks, ordered/unordered/nested lists, blockquotes, horizontal rules, and
+// paragraph spacing.
+
+function renderMarkdown(text) {
+  const raw = String(text || "");
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  const frag = document.createDocumentFragment();
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    // Fenced code block
+    const fenceMatch = /^(`{3,})([\w.-]*)/.exec(line);
+    if (fenceMatch) {
+      const fence = fenceMatch[1];
+      const lang = fenceMatch[2];
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith(fence)) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++; // skip closing fence
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      if (lang) code.setAttribute("data-lang", lang);
+      code.textContent = codeLines.join("\n");
+      pre.appendChild(code);
+      frag.appendChild(pre);
+      continue;
+    }
+    // Blank line
+    if (line.trim() === "") { i++; continue; }
+    // Horizontal rule
+    if (/^(\s*[-*_]\s*){3,}$/.test(line)) {
+      frag.appendChild(document.createElement("hr"));
+      i++;
+      continue;
+    }
+    // Heading
+    const headMatch = /^(#{1,4})\s+(.+)/.exec(line);
+    if (headMatch) {
+      const level = headMatch[1].length;
+      const heading = document.createElement("h" + level);
+      heading.appendChild(renderInlineMarkdown(headMatch[2]));
+      frag.appendChild(heading);
+      i++;
+      continue;
+    }
+    // Blockquote
+    if (line.trimStart().startsWith("> ") || line.trimStart() === ">") {
+      const quoteLines = [];
+      while (i < lines.length && (lines[i].trimStart().startsWith("> ") || lines[i].trimStart() === ">")) {
+        quoteLines.push(lines[i].trimStart().replace(/^>\s?/, ""));
+        i++;
+      }
+      const bq = document.createElement("blockquote");
+      bq.appendChild(renderMarkdown(quoteLines.join("\n")));
+      frag.appendChild(bq);
+      continue;
+    }
+    // List (ordered or unordered) — with nested sub-list support
+    const listMatch = /^(\s*)([-*•]\s+|\d+\.\s+)/.exec(line);
+    if (listMatch) {
+      frag.appendChild(parseList(lines, { idx: i }));
+      i = parseList.lastIdx;
+      continue;
+    }
+    // Paragraph: collect consecutive non-blank, non-special lines
+    const pLines = [];
+    while (i < lines.length) {
+      const pl = lines[i];
+      if (pl.trim() === "") break;
+      if (/^(`{3,})/.test(pl)) break;
+      if (/^#{1,4}\s+/.test(pl)) break;
+      if (/^(\s*[-*•]\s+|\s*\d+\.\s+)/.test(pl)) break;
+      if (pl.trimStart().startsWith("> ")) break;
+      if (/^(\s*[-*_]\s*){3,}$/.test(pl)) break;
+      pLines.push(pl);
+      i++;
+    }
+    if (pLines.length) {
+      const p = document.createElement("p");
+      p.appendChild(renderInlineMarkdown(pLines.join("\n")));
+      frag.appendChild(p);
+    }
+  }
+  return frag;
+}
+
+// Parse a (potentially nested) list starting from lines[ref.idx].
+// Sets parseList.lastIdx so the caller knows where parsing ended.
+function parseList(lines, ref) {
+  const firstLine = lines[ref.idx];
+  const firstIndent = firstLine.search(/\S/);
+  const isOrdered = /^\s*\d+\.\s+/.test(firstLine);
+  const list = document.createElement(isOrdered ? "ol" : "ul");
+
+  while (ref.idx < lines.length) {
+    const cur = lines[ref.idx];
+    if (cur.trim() === "") { ref.idx++; continue; }
+    const curIndent = cur.search(/\S/);
+    // If we've de-dented past our level, stop.
+    if (curIndent < firstIndent) break;
+    // If same indent but not a list item marker, stop.
+    const itemMatch = /^(\s*)([-*•]\s+|\d+\.\s+)(.*)/.exec(cur);
+    if (curIndent === firstIndent && !itemMatch) break;
+    // A deeper indent means a sub-list; attach to previous <li>.
+    if (curIndent > firstIndent) {
+      if (/^(\s*)([-*•]\s+|\d+\.\s+)/.test(cur)) {
+        const subList = parseList(lines, ref);
+        const lastLi = list.lastElementChild || list.appendChild(document.createElement("li"));
+        lastLi.appendChild(subList);
+      } else {
+        // Continuation text at a deeper indent — append to last <li> or break.
+        const lastLi = list.lastElementChild;
+        if (lastLi) {
+          lastLi.appendChild(document.createTextNode(" "));
+          lastLi.appendChild(renderInlineMarkdown(cur.trim()));
+          ref.idx++;
+        } else { break; }
+      }
+      continue;
+    }
+    // Same-level item.
+    if (!itemMatch) break;
+    const li = document.createElement("li");
+    li.appendChild(renderInlineMarkdown(itemMatch[3]));
+    list.appendChild(li);
+    ref.idx++;
+    // Gather continuation lines (indented beyond this level but not a new item).
+    while (ref.idx < lines.length) {
+      const next = lines[ref.idx];
+      if (next.trim() === "") { ref.idx++; continue; }
+      const nextIndent = next.search(/\S/);
+      if (nextIndent <= firstIndent) break;
+      const subItemMatch = /^(\s*)([-*•]\s+|\d+\.\s+)/.exec(next);
+      if (subItemMatch) {
+        li.appendChild(parseList(lines, ref));
+      } else {
+        // Continuation text
+        li.appendChild(document.createTextNode(" "));
+        li.appendChild(renderInlineMarkdown(next.trim()));
+        ref.idx++;
+      }
+    }
+  }
+  parseList.lastIdx = ref.idx;
+  return list;
+}
+parseList.lastIdx = 0;
+
+// Render inline Markdown (bold, italic, strikethrough, inline code) to a
+// DocumentFragment. All text is inserted via createTextNode — never innerHTML.
+function renderInlineMarkdown(text) {
+  const frag = document.createDocumentFragment();
+  // Tokenize by inline patterns. Order: code, bold, italic, strikethrough.
+  const regex = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*]+\*)|(\~\~[^~]+\~\~)/g;
+  let last = 0;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) frag.appendChild(document.createTextNode(text.slice(last, match.index)));
+    if (match[1]) {
+      const code = document.createElement("code");
+      code.textContent = match[1].slice(1, -1);
+      frag.appendChild(code);
+    } else if (match[2]) {
+      const strong = document.createElement("strong");
+      strong.appendChild(renderInlineMarkdown(match[2].slice(2, -2)));
+      frag.appendChild(strong);
+    } else if (match[3]) {
+      const em = document.createElement("em");
+      em.appendChild(renderInlineMarkdown(match[3].slice(1, -1)));
+      frag.appendChild(em);
+    } else if (match[4]) {
+      const del = document.createElement("del");
+      del.appendChild(renderInlineMarkdown(match[4].slice(2, -2)));
+      frag.appendChild(del);
+    }
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+  return frag;
+}
+
+// Convenience: render markdown into a container div with class 'md-body'.
+function mdDiv(text) {
+  const div = document.createElement("div");
+  div.className = "md-body";
+  div.appendChild(renderMarkdown(text));
+  return div;
+}
+
+// ---- end Markdown renderer -------------------------------------------------
+
 const STATES = {
   working: ["working", "The implementer is working."],
   idle: ["idle", "Nothing is running."],
@@ -377,12 +649,49 @@ const ATTENTION = {
 let lastSpec = null;
 let lastSpecStatus = null;
 let journalNext = null;
+let currentSpecText = null;
+let currentSpecCreatedAt = null;
+let specExpanded = true;
 
 function setState(cls, label) {
   const pill = $("state");
   pill.className = "pill s-" + cls;
   pill.textContent = label;
 }
+
+// ---- Spec block ------------------------------------------------------------
+
+function renderSpecBlock(specId, text) {
+  const section = $("spec-section");
+  if (!specId || !text) { section.classList.add("hidden"); return; }
+  section.classList.remove("hidden");
+  $("spec-id-badge").textContent = specId;
+  $("spec-md").replaceChildren();
+  $("spec-md").appendChild(renderMarkdown(text));
+  $("spec-body").classList.toggle("hidden", !specExpanded);
+  $("spec-chev").textContent = specExpanded ? "▾" : "▸";
+  // Show timeline jump link if matching entry exists
+  updateSpecTimelineLink();
+}
+
+$("spec-toggle").addEventListener("click", () => {
+  specExpanded = !specExpanded;
+  $("spec-body").classList.toggle("hidden", !specExpanded);
+  $("spec-chev").textContent = specExpanded ? "▾" : "▸";
+});
+
+function updateSpecTimelineLink() {
+  const link = $("spec-tl-link");
+  const entry = findTimelineEntryByAction("session_created");
+  if (entry) { link.classList.remove("hidden"); } else { link.classList.add("hidden"); }
+}
+
+$("spec-tl-link").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  scrollToTimelineAction("session_created");
+});
+
+// ---- Overview render -------------------------------------------------------
 
 function renderOverview(o) {
   const s = o.status;
@@ -417,6 +726,17 @@ function renderOverview(o) {
   $("abort").disabled = !a.busy;
 
   renderPending(o.pending);
+
+  // Render spec block from overview data
+  if (o.spec_text != null && o.spec_text !== currentSpecText) {
+    currentSpecText = o.spec_text;
+    currentSpecCreatedAt = o.spec_created_at || null;
+    renderSpecBlock(s.spec_id, o.spec_text);
+  } else if (!s.spec_id) {
+    currentSpecText = null;
+    currentSpecCreatedAt = null;
+    $("spec-section").classList.add("hidden");
+  }
 
   if (s.spec_id !== lastSpec || s.spec_status !== lastSpecStatus) {
     lastSpec = s.spec_id;
@@ -480,29 +800,13 @@ async function act(call) {
 
 let resultExpanded = false;
 
-function renderInlineCode(text) {
-  return String(text).split(/(`[^`]+`)/g).map((part) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2
-      ? el("code", {}, part.slice(1, -1)) : part);
-}
-
 function renderFormattedSummary(text) {
   const raw = String(text || "").trim();
   if (!raw) return [el("p", { class: "sub" }, "No summary provided.")];
-  let blocks = raw.split(/\n{2,}/);
-  if (blocks.length === 1 && raw.length > 280) {
-    blocks = raw.split(/(?<=\.)\s+(?=(?:Added|Updated|Wired|Docs|Tests|Verification|Fixed|Changed|Removed|Built|Notes?|Summary)\b)/);
-  }
-  const nodes = [];
-  for (const block of blocks) {
-    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (lines.length && lines.every((l) => /^[-*•]\s+/.test(l) || /^\d+\.\s+/.test(l))) {
-      nodes.push(el("ul", {}, lines.map((l) => el("li", {}, renderInlineCode(l.replace(/^(?:[-*•]|\d+\.)\s+/, ""))))));
-    } else {
-      nodes.push(el("p", {}, renderInlineCode(lines.join(" "))));
-    }
-  }
-  return nodes;
+  // Use markdown renderer for the result summary
+  const wrapper = document.createElement("div");
+  wrapper.appendChild(renderMarkdown(raw));
+  return Array.from(wrapper.childNodes);
 }
 
 function renderResultCard(r) {
@@ -510,12 +814,23 @@ function renderResultCard(r) {
   const vCls = "v-" + verdict.toLowerCase().replace(/[^a-z]/g, "");
   const summary = String(r.summary || "");
   const long = summary.length > 480;
-  const body = el("div", { class: "result-body" + (long && !resultExpanded ? " clamped" : "") },
+  const body = el("div", { class: "result-body md-body" + (long && !resultExpanded ? " clamped" : "") },
     renderFormattedSummary(summary));
   const extras = Object.entries(r).filter(([k, v]) => !["spec_id", "verdict", "summary"].includes(k) && v != null && v !== "");
-  const extraNodes = extras.map(([k, v]) => el("p", {},
-    el("strong", {}, k + ": "),
-    typeof v === "string" ? renderInlineCode(v) : el("code", {}, JSON.stringify(v))));
+  const extraNodes = extras.map(([k, v]) => {
+    const p = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = k + ": ";
+    p.appendChild(strong);
+    if (typeof v === "string") {
+      p.appendChild(renderInlineMarkdown(v));
+    } else {
+      const code = document.createElement("code");
+      code.textContent = JSON.stringify(v);
+      p.appendChild(code);
+    }
+    return p;
+  });
   if (extraNodes.length) body.append(...extraNodes);
   const toggle = long ? el("button", {
     type: "button",
@@ -526,10 +841,13 @@ function renderResultCard(r) {
       toggle.textContent = resultExpanded ? "Show less" : "Show full summary";
     },
   }, resultExpanded ? "Show less" : "Show full summary") : null;
+  // Timeline link for result
+  const resultTlLink = el("button", { type: "button", class: "tl-jump", title: "Jump to timeline", onclick: () => scrollToTimelineAction("result_observed") }, "↗ Timeline");
   return el("div", {},
     el("div", { class: "result-head" },
       el("span", { class: "verdict " + vCls }, verdict),
-      r.spec_id ? el("code", {}, r.spec_id) : null),
+      r.spec_id ? el("code", {}, r.spec_id) : null,
+      resultTlLink),
     body,
     toggle,
     el("p", { class: "result-claim" }, claimNote()));
@@ -541,16 +859,16 @@ let landedInfo = null;
 
 function claimNote() {
   if (landedInfo && landedInfo.disposition === "merge") {
-    return "Implementer's claim. A human reviewed the diff and merged " + (landedInfo.branch || "the work")
+    return "Implementer’s claim. A human reviewed the diff and merged " + (landedInfo.branch || "the work")
       + " into " + (landedInfo.merged_into || "the main worktree") + ".";
   }
   if (landedInfo && landedInfo.disposition === "discard") {
-    return "Implementer's claim. The work was reviewed and discarded; nothing was merged.";
+    return "Implementer’s claim. The work was reviewed and discarded; nothing was merged.";
   }
   if (stopped) {
-    return "Implementer's claim, as last reported. The supervisor has stopped, so this is a read-only snapshot; the planner's review is final.";
+    return "Implementer’s claim, as last reported. The supervisor has stopped, so this is a read-only snapshot; the planner’s review is final.";
   }
-  return "Implementer's own claim — verify against the diff below or in the Review & merge tab.";
+  return "Implementer’s own claim — verify against the diff below or in the Review & merge tab.";
 }
 
 function rerenderResult() {
@@ -731,6 +1049,7 @@ const entryData = new WeakMap();
 let selectedTimelineEl = null;
 let lastMsgSigs = [];
 let msgNodeList = [];
+let currentFilter = "all";
 
 function formatToolInput(input) {
   if (input == null) return "";
@@ -744,6 +1063,8 @@ function renderToolCall(tc, fallbackKey) {
   const stCls = st === "error" || st === "failed" ? "st-err" : st === "completed" ? "st-ok" : "";
   const hasDetail = tc.input != null || (tc.output != null && tc.output !== "");
   const details = el("details", { class: "tool-call" + (hasDetail ? "" : " no-detail") });
+  details.setAttribute("data-call-id", tc.call_id || "");
+  details.setAttribute("data-tool-key", key);
   const summary = el("summary", {},
     el("span", { class: "chev" }, "▸"),
     el("span", { class: "t-name" }, tc.tool),
@@ -806,14 +1127,104 @@ function isNearBottom(container) {
   return container.scrollHeight - container.scrollTop - container.clientHeight < 48;
 }
 
-function createMsgNode(msg) {
+// Detect if a user message is the initial spec delivery boilerplate.
+function isSpecBoilerplate(msg) {
+  if (msg.role !== "user" || !msg.text) return false;
+  const t = msg.text;
+  // inTandem wraps spec text with a boilerplate. If we have the spec text,
+  // check whether this message contains it (possibly wrapped).
+  if (currentSpecText && t.includes(currentSpecText.slice(0, 80))) return true;
+  // Heuristic: if it's the first user message and very long with spec markers
+  if (t.length > 500 && (/INTANDEM_SPEC_ID/i.test(t) || /You are the implementer/i.test(t) || /specification/i.test(t.slice(0, 200)))) return true;
+  return false;
+}
+
+function createMsgNode(msg, msgIndex) {
   const calls = (msg.tool_calls && msg.tool_calls.length)
     ? msg.tool_calls
     : (msg.tools || []).map((t) => ({ tool: t, call_id: "", status: "", summary: "", input: null, output: null }));
-  return el("div", { class: "msg " + msg.role },
-    el("div", { class: "who" }, msg.role === "assistant" ? "implementer" : msg.role === "user" ? "prompt" : msg.role),
-    msg.text ? el("div", { class: "text" }, msg.text.length > 2400 ? msg.text.slice(0, 2400) + "…" : msg.text) : null,
-    calls.length ? el("div", { class: "tools" }, calls.map((tc) => renderToolCall(tc, tc.call_id || `${tc.tool}:${(tc.summary || "").slice(0, 60)}`))) : null);
+
+  const isBoilerplate = msgIndex === 0 && isSpecBoilerplate(msg);
+  const hasTools = calls.length > 0;
+  const hasText = msg.text && msg.text.trim();
+
+  // Build the who line with optional timeline jump
+  const whoChildren = [msg.role === "assistant" ? "implementer" : msg.role === "user" ? (isBoilerplate ? "spec delivery" : "prompt") : msg.role];
+
+  // Timeline jump for directives/prompts
+  if (msg.role === "user" && !isBoilerplate) {
+    const jumpBtn = el("button", { type: "button", class: "tl-jump", title: "Jump to timeline" }, "↗");
+    jumpBtn.addEventListener("click", () => scrollToTimelineAction("prompt"));
+    whoChildren.push(jumpBtn);
+  }
+
+  const whoDiv = el("div", { class: "who" }, ...whoChildren);
+
+  // Text rendering
+  let textNode = null;
+  if (hasText) {
+    if (isBoilerplate) {
+      // Collapsed boilerplate with expand option
+      const textDiv = el("div", { class: "text collapsed" });
+      textDiv.textContent = msg.text.slice(0, 200) + "…";
+      const toggleBtn = el("button", { type: "button", class: "text-toggle" }, "Show full prompt");
+      toggleBtn.addEventListener("click", () => {
+        const isCollapsed = textDiv.classList.contains("collapsed");
+        if (isCollapsed) {
+          textDiv.textContent = "";
+          textDiv.className = "text";
+          textDiv.appendChild(renderMarkdown(msg.text));
+          toggleBtn.textContent = "Collapse";
+        } else {
+          textDiv.textContent = msg.text.slice(0, 200) + "…";
+          textDiv.className = "text collapsed";
+          toggleBtn.textContent = "Show full prompt";
+        }
+      });
+      textNode = el("div", {}, textDiv, toggleBtn);
+    } else if (msg.role === "assistant") {
+      // Full markdown rendering for assistant messages — no truncation!
+      // If long, start collapsed with expand option.
+      const mdBody = mdDiv(msg.text);
+      if (msg.text.length > 2000) {
+        mdBody.classList.add("collapsed");
+        mdBody.style.maxHeight = "200px";
+        mdBody.style.overflow = "hidden";
+        mdBody.style.maskImage = "linear-gradient(180deg, #000 70%, transparent)";
+        const toggleBtn = el("button", { type: "button", class: "text-toggle" }, "Show more");
+        toggleBtn.addEventListener("click", () => {
+          const isCollapsed = mdBody.style.maxHeight !== "none";
+          if (isCollapsed) {
+            mdBody.style.maxHeight = "none";
+            mdBody.style.overflow = "visible";
+            mdBody.style.maskImage = "none";
+            toggleBtn.textContent = "Show less";
+          } else {
+            mdBody.style.maxHeight = "200px";
+            mdBody.style.overflow = "hidden";
+            mdBody.style.maskImage = "linear-gradient(180deg, #000 70%, transparent)";
+            toggleBtn.textContent = "Show more";
+          }
+        });
+        textNode = el("div", {}, mdBody, toggleBtn);
+      } else {
+        textNode = mdBody;
+      }
+    } else {
+      // User messages (non-boilerplate): render with markdown
+      textNode = mdDiv(msg.text);
+    }
+  }
+
+  const msgClass = "msg " + msg.role + (isBoilerplate ? " boilerplate" : "");
+  const node = el("div", { class: msgClass },
+    whoDiv,
+    textNode,
+    hasTools ? el("div", { class: "tools" }, calls.map((tc) => renderToolCall(tc, tc.call_id || `${tc.tool}:${(tc.summary || "").slice(0, 60)}`))) : null);
+
+  // Data attributes for filtering
+  node.setAttribute("data-msg-type", hasTools ? "action" : "note");
+  return node;
 }
 
 function updateJumpLatest() {
@@ -830,6 +1241,7 @@ function renderMessages(m) {
     lastMsgSigs = [];
     msgNodeList = [];
     box.replaceChildren(el("p", { class: "empty" }, "No messages yet."));
+    updateActionCount(0, 0);
     updateJumpLatest();
     return;
   }
@@ -848,7 +1260,7 @@ function renderMessages(m) {
     const s = newSigs[i];
     const avail = pool.get(s);
     if (avail && avail.length) return avail.shift();
-    return createMsgNode(msg);
+    return createMsgNode(msg, i);
   });
   // Only touch the DOM if the actual node list differs.
   const current = Array.from(box.querySelectorAll(".msg"));
@@ -860,8 +1272,51 @@ function renderMessages(m) {
   }
   lastMsgSigs = newSigs;
   msgNodeList = newNodes;
+  applyFilter(currentFilter);
+  // Update action count
+  const actionCount = shown.reduce((n, msg) => n + ((msg.tool_calls && msg.tool_calls.length) || msg.tools.length || 0), 0);
+  const noteCount = shown.filter((msg) => msg.text && !((msg.tool_calls && msg.tool_calls.length) || msg.tools.length)).length;
+  updateActionCount(actionCount, noteCount);
   updateJumpLatest();
 }
+
+function updateActionCount(actions, notes) {
+  $("action-count").textContent = actions + " actions · " + notes + " notes";
+}
+
+// ---- Filter controls -------------------------------------------------------
+function applyFilter(filter) {
+  currentFilter = filter;
+  const nodes = $("messages").querySelectorAll(".msg");
+  nodes.forEach((node) => {
+    const type = node.getAttribute("data-msg-type");
+    if (filter === "all") { node.style.display = ""; }
+    else if (filter === "actions" && type !== "action") { node.style.display = "none"; }
+    else if (filter === "notes" && type !== "note") { node.style.display = "none"; }
+    else { node.style.display = ""; }
+  });
+  // Update active button
+  $("impl-controls").querySelectorAll("button").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-filter") === filter);
+  });
+}
+
+$("impl-controls").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-filter]");
+  if (btn) applyFilter(btn.getAttribute("data-filter"));
+});
+
+// Expand/collapse all tool calls
+$("toggle-all-tools").addEventListener("click", () => {
+  const allDetails = $("messages").querySelectorAll(".tool-call:not(.no-detail)");
+  const anyOpen = Array.from(allDetails).some((d) => d.open);
+  allDetails.forEach((d) => {
+    const key = d.getAttribute("data-tool-key") || "";
+    if (anyOpen) { d.open = false; openTools.delete(key); }
+    else { d.open = true; if (key) openTools.add(key); }
+  });
+  $("toggle-all-tools").textContent = anyOpen ? "Expand all" : "Collapse all";
+});
 
 async function refreshCost() {
   try {
@@ -876,6 +1331,8 @@ function renderCost(c) {
   const label = tokens >= 1000 ? Math.round(tokens / 1000) + "k tok" : Math.round(tokens) + " tok";
   $("cost").textContent = "$" + c.total_cost.toFixed(4) + " · " + label;
 }
+
+// ---- Timeline / Journal ----------------------------------------------------
 
 function describe(e) {
   const spec = e.spec_id ? " " + e.spec_id : "";
@@ -904,6 +1361,34 @@ function describe(e) {
   }
 }
 
+// Return the target type for linking from timeline to left side.
+function timelineTargetType(entry) {
+  switch (entry.action) {
+    case "session_created":
+    case "spec_delivered":
+      return "spec";
+    case "directive_delivered":
+    case "prompt":
+      return "directive";
+    case "result_observed":
+      return "result";
+    case "stream_event":
+      return "action";
+    default:
+      return null;
+  }
+}
+
+function timelineViewLabel(type) {
+  switch (type) {
+    case "spec": return "View Spec →";
+    case "directive": return "View Directive →";
+    case "result": return "View Result →";
+    case "action": return "View Action →";
+    default: return "";
+  }
+}
+
 function renderJournal(entries) {
   const list = $("timeline");
   const pinned = list.scrollTop < 8;
@@ -911,11 +1396,18 @@ function renderJournal(entries) {
     if (e.action === "supervisor_stopped") stopped = true;
     if (e.action === "worktree_landed") landedInfo = e;
     const [kind, title, detail] = describe(e);
+    const targetType = timelineTargetType(e);
+    const viewLink = targetType ? el("button", {
+      type: "button",
+      class: "tl-view-link",
+      onclick: (ev) => { ev.stopPropagation(); navigateToTarget(e, targetType); },
+    }, timelineViewLabel(targetType)) : null;
     const li = el("li", { tabindex: "0", role: "option", "aria-selected": "false" },
       el("time", {}, e.time ? clock(e.time) : ""),
       el("div", {},
         el("div", { class: "t" }, el("span", { class: "dot k-" + kind }), title),
-        detail ? el("div", { class: "d" }, detail.length > 400 ? detail.slice(0, 400) + "…" : detail) : null));
+        detail ? el("div", { class: "d" }, detail.length > 400 ? detail.slice(0, 400) + "…" : detail) : null),
+      viewLink);
     entryData.set(li, e);
     li.addEventListener("click", () => selectTimelineEntry(li));
     li.addEventListener("keydown", (ev) => {
@@ -926,6 +1418,95 @@ function renderJournal(entries) {
   }
   while (list.children.length > 400) list.lastChild.remove();
   if (pinned) list.scrollTop = 0;
+  updateSpecTimelineLink();
+}
+
+// ---- Bidirectional navigation: Timeline ↔ Left side -------------------------
+
+function navigateToTarget(entry, targetType) {
+  switch (targetType) {
+    case "spec":
+      scrollToSpec();
+      break;
+    case "result":
+      scrollToResult();
+      break;
+    case "directive":
+      scrollToDirective();
+      break;
+    case "action":
+      scrollToAction(entry);
+      break;
+  }
+}
+
+function scrollToSpec() {
+  const section = $("spec-section");
+  if (section.classList.contains("hidden")) return;
+  specExpanded = true;
+  $("spec-body").classList.remove("hidden");
+  $("spec-chev").textContent = "▾";
+  section.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  flashHighlight(section);
+}
+
+function scrollToResult() {
+  const section = $("result-section");
+  section.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  flashHighlight(section);
+}
+
+function scrollToDirective() {
+  // Scroll to the last user (non-boilerplate) message
+  const msgs = $("messages").querySelectorAll(".msg.user:not(.boilerplate)");
+  if (msgs.length) {
+    const last = msgs[msgs.length - 1];
+    last.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    flashHighlight(last);
+  }
+}
+
+function scrollToAction(entry) {
+  // Try to match by call_id first, then by tool name + summary
+  const callId = entry.call_id || (entry.stream_type === "tool.completed" && entry.call_id) || "";
+  if (callId) {
+    const tc = $("messages").querySelector('[data-call-id="' + CSS.escape(callId) + '"]');
+    if (tc) {
+      tc.open = true;
+      openTools.add(callId);
+      tc.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      flashHighlight(tc);
+      return;
+    }
+  }
+  // Fallback: scroll to messages container
+  $("messages").scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function flashHighlight(element) {
+  element.classList.remove("highlight-flash");
+  void element.offsetWidth; // force reflow
+  element.classList.add("highlight-flash");
+  element.addEventListener("animationend", () => element.classList.remove("highlight-flash"), { once: true });
+}
+
+// Find a timeline <li> whose entry.action matches.
+function findTimelineEntryByAction(action) {
+  const list = $("timeline");
+  for (const li of list.children) {
+    const e = entryData.get(li);
+    if (e && e.action === action) return li;
+  }
+  return null;
+}
+
+// Scroll the right-hand timeline to match an action, select it, open detail.
+function scrollToTimelineAction(action) {
+  const li = findTimelineEntryByAction(action);
+  if (!li) return;
+  selectTimelineEntry(li);
+  li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  flashHighlight(li);
 }
 
 function selectTimelineEntry(li) {
@@ -946,6 +1527,7 @@ function renderEventDetail(entry) {
   const section = $("event-detail");
   const content = $("event-detail-content");
   const [kind, title, detail] = describe(entry);
+  const targetType = timelineTargetType(entry);
   const metaKeys = ["spec_id", "session_id", "verdict", "stream_type", "directive_id", "directive_action",
     "request_id", "status", "error", "disposition", "branch", "merged_into", "recovered", "current", "previous", "characters"];
   const dl = el("dl", { class: "event-fields" });
@@ -955,10 +1537,20 @@ function renderEventDetail(entry) {
     if (entry[k] != null && entry[k] !== "") dl.append(el("dt", {}, k.replaceAll("_", " ")), el("dd", {}, String(entry[k])));
   }
   if (entry.files && entry.files.length) dl.append(el("dt", {}, "Files"), el("dd", {}, entry.files.join(", ")));
+
+  // Clickable link to target on the left side
+  const viewLink = targetType ? el("button", {
+    type: "button",
+    class: "tl-jump",
+    style: "margin-top: 8px;",
+    onclick: () => navigateToTarget(entry, targetType),
+  }, timelineViewLabel(targetType)) : null;
+
   const nodes = [
     el("div", { class: "event-title" }, el("span", { class: "dot k-" + kind }), " ", title),
-    detail ? el("div", { class: "event-detail-text" }, detail) : null,
+    detail ? (() => { const d = mdDiv(detail); d.classList.add("event-detail-text"); return d; })() : null,
     dl,
+    viewLink,
     el("details", { style: "margin-top: 10px;" }, el("summary", {}, "Raw JSON"), el("pre", {}, JSON.stringify(entry, null, 2))),
   ];
   content.replaceChildren(...nodes.filter(Boolean));
@@ -1021,7 +1613,7 @@ async function poll() {
     const banner = $("banner");
     if (error instanceof Unauthorized) {
       banner.className = "banner";
-      banner.textContent = "This link's token is missing or out of date. Ask the planner for the dashboard link again.";
+      banner.textContent = "This link’s token is missing or out of date. Ask the planner for the dashboard link again.";
       setState("offline", "no access");
       return;
     }
@@ -1126,7 +1718,7 @@ $("jump-latest").querySelector("button").addEventListener("click", () => {
 });
 
 $("abort").addEventListener("click", () => {
-  if (confirm("Stop the implementer's current turn? The session stays open.")) act(() => api("/abort", {}));
+  if (confirm("Stop the implementer’s current turn? The session stays open.")) act(() => api("/abort", {}));
 });
 
 if (!token) {

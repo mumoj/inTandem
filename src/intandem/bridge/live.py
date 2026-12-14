@@ -40,11 +40,14 @@ JOURNAL_LIMIT = 200
 
 async def overview(supervisor: Supervisor) -> OverviewOut:
     attention = supervisor.attention()
+    record = supervisor.state.current
     return OverviewOut(
         status=supervisor.status(),
         attention=attention.reason if attention else None,
         attention_detail=attention.detail if attention else "",
         pending=await supervisor.pending(),
+        spec_text=record.text if record else None,
+        spec_created_at=record.created_at if record else None,
     )
 
 

@@ -13,9 +13,9 @@
     --alert: #c2410c; --bad: #cf222e;
     --diff-add-bg: #e6ffec; --diff-add-num: #ccffd8; --diff-del-bg: #ffebe9; --diff-del-num: #ffd7d5;
     --diff-hunk-bg: #ddf4ff; --diff-hunk-ink: #0969da;
-    --scrollbar-thumb: #248240; --scrollbar-track: #edf4ef;
+    --scrollbar-thumb: #b8860b; --scrollbar-track: #f5f0e0;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    accent-color: var(--ok);
+    accent-color: var(--warn);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
   @media (prefers-color-scheme: dark) {
@@ -26,14 +26,14 @@
       --diff-add-bg: rgba(46, 160, 67, 0.16); --diff-add-num: rgba(46, 160, 67, 0.28);
       --diff-del-bg: rgba(248, 81, 73, 0.16); --diff-del-num: rgba(248, 81, 73, 0.28);
       --diff-hunk-bg: rgba(56, 139, 253, 0.15); --diff-hunk-ink: #79c0ff;
-      --scrollbar-thumb: #38a857; --scrollbar-track: #16201a;
+      --scrollbar-thumb: #d4a017; --scrollbar-track: #1a1810;
     }
   }
   @media (prefers-contrast: more) {
-    :root { --scrollbar-thumb: #0e5a24; --scrollbar-track: #ffffff; }
+    :root { --scrollbar-thumb: #8b6914; --scrollbar-track: #ffffff; }
   }
   @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root { --scrollbar-thumb: #5fe07f; --scrollbar-track: #0d1117; }
+    :root { --scrollbar-thumb: #f0c040; --scrollbar-track: #0d1117; }
   }
   aside, .diff-scroll, pre {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);

@@ -118,6 +118,10 @@ class OverviewOut(BaseModel):
     """Current reason ``wait`` would return, or ``None`` while working."""
     attention_detail: str
     pending: Pending
+    spec_text: str | None = None
+    """Clean text of the active specification, or ``None`` when no spec is active."""
+    spec_created_at: float | None = None
+    """Epoch timestamp when the active spec was submitted, or ``None``."""
 
 
 class JournalOut(BaseModel):

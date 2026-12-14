@@ -10,23 +10,23 @@
     color-scheme: light dark;
     --bg: #f6f7f9; --panel: #ffffff; --ink: #1f2328; --muted: #59636e; --line: #d8dee4;
     --soft: #eef1f4; --work: #7a4fd0; --ok: #1a7f37; --warn: #9a6700; --alert: #c2410c; --bad: #cf222e;
-    --scrollbar-thumb: #248240; --scrollbar-track: #edf4ef;
+    --scrollbar-thumb: #b8860b; --scrollbar-track: #f5f0e0;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    accent-color: var(--ok);
+    accent-color: var(--warn);
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #30363d;
       --soft: #1f2630; --work: #b18cf2; --ok: #4ccb6b; --warn: #d29922; --alert: #ff8a5c; --bad: #ff6b6b;
-      --scrollbar-thumb: #38a857; --scrollbar-track: #16201a;
+      --scrollbar-thumb: #d4a017; --scrollbar-track: #1a1810;
     }
   }
   @media (prefers-contrast: more) {
-    :root { --scrollbar-thumb: #0e5a24; --scrollbar-track: #ffffff; }
+    :root { --scrollbar-thumb: #8b6914; --scrollbar-track: #ffffff; }
   }
   @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-    :root { --scrollbar-thumb: #5fe07f; --scrollbar-track: #0d1117; }
+    :root { --scrollbar-thumb: #f0c040; --scrollbar-track: #0d1117; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
