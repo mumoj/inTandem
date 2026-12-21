@@ -12,6 +12,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError
 
+from intandem._platform import same_directory
 from intandem.backend.jsonpath import dig, dig_str
 from intandem.backend.stream import StreamRecorder
 
@@ -60,7 +61,10 @@ class Event(BaseModel):
         if not isinstance(envelope, dict):
             return None
         wrapped = cast(dict[str, Any], envelope)
-        if wrapped.get("directory") not in (None, directory):
+        raw_dir = wrapped.get("directory")
+        if raw_dir is not None and not (
+            isinstance(raw_dir, str) and same_directory(raw_dir, directory)
+        ):
             return None
         try:
             event = cls.model_validate(wrapped.get("payload"))

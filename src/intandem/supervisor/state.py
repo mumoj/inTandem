@@ -8,9 +8,10 @@ were already delivered before resending them.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import os
+import sys
+import threading
 import time
 from enum import StrEnum
 from pathlib import Path
@@ -18,6 +19,8 @@ from types import TracebackType
 from typing import IO, Any, Literal, Self
 
 from pydantic import BaseModel, Field
+
+from intandem._platform import lock_file_nonblocking, replace_file, unlock_file
 
 
 class SpecStatus(StrEnum):
@@ -88,26 +91,28 @@ class StateError(RuntimeError):
 
 
 def write_private(path: Path, text: str) -> None:
-    """Atomically write ``text`` to ``path`` with 0600 permissions.
+    """Atomically write ``text`` to ``path`` with 0600 permissions on POSIX.
 
     Writes to a sibling temp file created with mode 0600 (important because
     manifests contain bearer tokens), fsyncs it, and renames it into place so a
     crash cannot leave a half-written file.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(temporary, flags, 0o600)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
-        temporary.replace(path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        replace_file(temporary, path)
+        if sys.platform != "win32":
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
     finally:
         with contextlib.suppress(FileNotFoundError):
             temporary.unlink()
@@ -135,10 +140,11 @@ class StateStore:
 
 
 class SupervisorLock:
-    """Non-blocking ``flock`` lock ensuring only one supervisor runs per task directory.
+    """Non-blocking file lock ensuring only one supervisor runs per task directory.
 
-    The kernel automatically releases the lock if the process crashes, so stale
-    lock files cannot block future runs.
+    Uses ``flock`` on POSIX and ``LockFileEx`` on Windows. The OS releases the
+    lock automatically if the process crashes, so stale lock files cannot block
+    future runs.
     """
 
     def __init__(self, path: Path) -> None:
@@ -149,7 +155,7 @@ class SupervisorLock:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         stream = self.path.open("a+", encoding="utf-8")
         try:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_file_nonblocking(stream.fileno())
         except BlockingIOError as exc:
             stream.close()
             raise RuntimeError(f"another supervisor already owns {self.path.parent}") from exc
@@ -167,7 +173,7 @@ class SupervisorLock:
         traceback: TracebackType | None,
     ) -> None:
         if self._stream is not None:
-            fcntl.flock(self._stream.fileno(), fcntl.LOCK_UN)
+            unlock_file(self._stream.fileno())
             self._stream.close()
             self._stream = None
 

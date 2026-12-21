@@ -19,6 +19,7 @@ import functools
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -423,9 +424,16 @@ ANTIGRAVITY_MODES = ("default", "accept-edits", "auto", "plan")
 def _antigravity_models() -> dict[str, Any]:
     """Run ``agy models`` and return available model IDs along with Antigravity modes."""
     binary = os.environ.get("INTANDEM_ANTIGRAVITY_BIN", "agy")
+    resolved = shutil.which(binary) or binary
     try:
         done = subprocess.run(
-            [binary, "models"], capture_output=True, text=True, timeout=60, check=False
+            [resolved, "models"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ToolError(f"could not run {binary}: {exc}") from exc
@@ -488,8 +496,17 @@ def _agents_from(host: SharedHost) -> list[dict[str, str]]:
 
 
 def _opencode_lines(argv: list[str]) -> list[str]:
+    resolved = shutil.which(argv[0]) or argv[0]
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
+        done = subprocess.run(
+            [resolved, *argv[1:]],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ToolError(f"could not run {argv[0]}: {exc}") from exc
     if done.returncode != 0:

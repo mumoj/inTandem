@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, SecretStr, field_serializer
 
+from intandem._platform import pid_alive
 from intandem.supervisor.state import write_private
 
 
@@ -54,13 +55,7 @@ class Manifest(BaseModel):
     @property
     def alive(self) -> bool:
         """Return True if the PID that created this manifest is still running."""
-        try:
-            os.kill(self.pid, 0)
-        except ProcessLookupError:
-            return False
-        except PermissionError:
-            return True
-        return True
+        return pid_alive(self.pid)
 
     def write(self, path: Path) -> None:
         write_private(path, self.model_dump_json(indent=2) + "\n")

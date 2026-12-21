@@ -38,8 +38,9 @@ class StreamRecorder:
 
     def __enter__(self) -> Self:
         # Restrict permissions to 0600 because file contents and command output appear in the log.
-        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        self._sink = os.fdopen(descriptor, "a", encoding="utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(self.path, flags, 0o600)
+        self._sink = os.fdopen(descriptor, "a", encoding="utf-8", newline="\n")
         return self
 
     def __exit__(

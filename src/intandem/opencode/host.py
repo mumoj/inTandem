@@ -26,6 +26,7 @@ from pathlib import Path
 
 import httpx
 
+from intandem._platform import pid_alive, process_image_name, terminate_pid
 from intandem.opencode.server import Version, free_port, probe_version, require_supported
 from intandem.supervisor.state import write_private
 
@@ -85,7 +86,10 @@ class SharedHost:
             "OPENCODE_PASSWORD": self.password,
         }
         argv = [self.binary, "serve", "--hostname", "127.0.0.1", "--port", str(self.port)]
-        on_fork = _die_with_parent if die_with_parent and sys.platform == "linux" else None
+        extra: dict[str, object] = {}
+        if die_with_parent and sys.platform == "linux":
+            # prctl is async-signal-safe between fork and exec.
+            extra["preexec_fn"] = _die_with_parent
         with self.log_path.open("ab") as log:
             self.process = subprocess.Popen(
                 argv,
@@ -94,8 +98,7 @@ class SharedHost:
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,
-                # prctl is async-signal-safe between fork and exec.
-                preexec_fn=on_fork,
+                **extra,  # type: ignore[arg-type]
             )
         write_private(
             self.record,
@@ -171,26 +174,21 @@ def reap_orphans(records: Path) -> list[int]:
             continue
         if _alive(owner):
             continue
-        if _alive(pid) and _is_opencode(pid):
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(pid, signal.SIGTERM)
-                reaped.append(pid)
+        if _alive(pid) and _is_opencode(pid) and terminate_pid(pid):
+            reaped.append(pid)
         path.unlink(missing_ok=True)
     return reaped
 
 
 def _alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    return pid_alive(pid)
 
 
 def _is_opencode(pid: int) -> bool:
     """Verify ``pid`` is actually an ``opencode serve`` process in case the PID was recycled."""
+    if sys.platform == "win32":
+        image = process_image_name(pid)
+        return image is not None and Path(image).stem.lower() == "opencode"
     try:
         cmdline = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     except OSError:

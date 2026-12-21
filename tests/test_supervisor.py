@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -266,7 +267,8 @@ async def test_a_fresh_result_ends_the_spec(supervisor: Supervisor, paths: TaskP
     assert (attention.reason, attention.detail) == (WaitReason.RESULT, "done")
     evidence = list(paths.evidence.glob("*/session.json"))
     assert len(evidence) == 1
-    assert evidence[0].stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert evidence[0].stat().st_mode & 0o777 == 0o600
 
 
 async def test_a_stale_or_foreign_result_is_ignored(supervisor: Supervisor) -> None:
@@ -716,7 +718,8 @@ async def test_state_survives_on_disk(supervisor: Supervisor, paths: TaskPaths) 
     await supervisor.submit_spec("S-1", "Add a greeting.")
     saved = json.loads(paths.state.read_text())
     assert saved["current_spec_id"] == "S-1"
-    assert paths.state.stat().st_mode & 0o777 == 0o600
+    if sys.platform != "win32":
+        assert paths.state.stat().st_mode & 0o777 == 0o600
     assert time.time() - saved["updated_at"] < 60
 
 

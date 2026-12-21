@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, cast
 
+from intandem._platform import append_private
 from intandem.supervisor.state import dump_jsonl
 
 log = logging.getLogger("intandem.journal")
@@ -32,12 +33,8 @@ class Journal:
         ``details`` cannot overwrite them.
         """
         record = {**details, "time": round(time.time(), 3), "action": action}
-        descriptor = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            # Single write() on an O_APPEND fd avoids interleaved lines across writers.
-            os.write(descriptor, dump_jsonl(record).encode())
-        finally:
-            os.close(descriptor)
+        # Single write() on an O_APPEND fd avoids interleaved lines across writers.
+        append_private(self.path, dump_jsonl(record).encode())
         summary = " ".join(f"{k}={v}" for k, v in details.items() if v not in (None, "", []))
         log.info("%s %s", action, summary)
 

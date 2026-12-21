@@ -17,6 +17,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from intandem._platform import rename_dir
+
 BRANCH_PREFIX = "intandem/"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
@@ -36,7 +38,13 @@ class GitError(Exception):
 
 def git(repo: Path, *args: str, check: bool = True) -> str:
     done = subprocess.run(
-        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False, timeout=120
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        timeout=120,
     )
     if check and done.returncode != 0:
         detail = (done.stderr or done.stdout).strip().splitlines()
@@ -50,7 +58,7 @@ def repo_root(path: Path) -> Path:
         common = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
     except GitError as exc:
         raise GitError(f"{path} is not inside a git repository") from exc
-    root = Path(common).parent
+    root = Path(common).parent.resolve()
     if not (root / ".git").exists():
         raise GitError(f"{path} belongs to a bare repository; implementers need a working tree")
     return root
@@ -83,7 +91,7 @@ def list_worktrees(repo: Path) -> list[Worktree]:
     path: Path | None = None
     for line in git(repo, "worktree", "list", "--porcelain").splitlines():
         if line.startswith("worktree "):
-            path = Path(line.removeprefix("worktree "))
+            path = Path(line.removeprefix("worktree ")).resolve()
         elif line.startswith("branch refs/heads/" + BRANCH_PREFIX) and path is not None:
             branch = line.removeprefix("branch refs/heads/")
             found.append(Worktree(branch.removeprefix(BRANCH_PREFIX), path, branch))
@@ -109,7 +117,7 @@ def create_worktree(repo: Path, state_root: Path, name: str, base: str | None) -
         raise GitError(
             f"branch {branch} exists without a worktree; land or delete it, or pick another name"
         )
-    path = worktree_home(state_root, repo) / name
+    path = (worktree_home(state_root, repo) / name).resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     git(repo, "worktree", "add", "-b", branch, str(path), base or "HEAD")
     return Worktree(name, path, branch)
@@ -163,6 +171,8 @@ def merge(repo: Path, worktree: Worktree, message: str) -> str:
         ["git", "-C", str(repo), "merge", "--no-ff", "-m", message, worktree.branch],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
         timeout=120,
     )
@@ -224,4 +234,4 @@ def archive_state(state_root: Path, task_dir: Path) -> Path | None:
         return None
     archive = state_root.expanduser() / "landed" / f"{root.name}-{time.strftime('%Y%m%d-%H%M%S')}"
     archive.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return root.rename(archive)
+    return rename_dir(root, archive)

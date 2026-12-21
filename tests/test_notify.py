@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import httpx
@@ -41,17 +42,25 @@ def test_only_blocking_events_become_alerts() -> None:
 
 async def test_the_command_gets_the_summary_in_its_environment(tmp_path: Path) -> None:
     out = tmp_path / "out.txt"
+    script = tmp_path / "capture.py"
+    script.write_text(
+        "import os, pathlib, sys\n"
+        'keys = ("INTANDEM_KIND", "INTANDEM_TASK", "INTANDEM_NOTIFY")\n'
+        'text = "|".join(os.environ[k] for k in keys)\n'
+        'pathlib.Path(sys.argv[1]).write_text(text, encoding="utf-8")\n',
+        encoding="utf-8",
+    )
     notifier = Notifier(
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command=f'printf "%s|%s|%s" "$INTANDEM_KIND" "$INTANDEM_TASK" "$INTANDEM_NOTIFY" > {out}',
+        command=f'"{sys.executable}" "{script}" "{out}"',
     )
     notifier.escalate(Alert("permission.asked", "per_1 wants edit", "ses_1", {"type": "x"}))
     await notifier.drain()
 
-    assert out.read_text() == "permission.asked|demo|per_1 wants edit"
-    assert "per_1 wants edit" in (tmp_path / "notifications.log").read_text()
+    assert out.read_text(encoding="utf-8") == "permission.asked|demo|per_1 wants edit"
+    assert "per_1 wants edit" in (tmp_path / "notifications.log").read_text(encoding="utf-8")
 
 
 async def test_a_hung_command_is_killed_not_awaited_forever(tmp_path: Path) -> None:
@@ -59,7 +68,7 @@ async def test_a_hung_command_is_killed_not_awaited_forever(tmp_path: Path) -> N
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command="sleep 30",
+        command=f'"{sys.executable}" -c "import time; time.sleep(30)"',
         timeout=0.2,
     )
     notifier.escalate(Alert("hung", "nothing for 300s"))
@@ -100,17 +109,23 @@ async def test_ntfy_is_opt_in(tmp_path: Path) -> None:
 
 async def test_an_event_too_big_for_the_environment_still_runs_the_command(tmp_path: Path) -> None:
     out = tmp_path / "out.json"
+    script = tmp_path / "capture_event.py"
+    script.write_text(
+        "import os, pathlib, sys\n"
+        'pathlib.Path(sys.argv[1]).write_text(os.environ["INTANDEM_EVENT"], encoding="utf-8")\n',
+        encoding="utf-8",
+    )
     notifier = Notifier(
         log_path=tmp_path / "notifications.log",
         task="demo",
         state_dir=tmp_path,
-        command=f'printf "%s" "$INTANDEM_EVENT" > {out}',
+        command=f'"{sys.executable}" "{script}" "{out}"',
     )
     payload = {"diff": "x" * 200_000}
     notifier.escalate(Alert("permission.asked", "per_1 wants edit", "ses_1", payload))
     await notifier.drain()
 
-    assert json.loads(out.read_text()) == {
+    assert json.loads(out.read_text(encoding="utf-8")) == {
         "kind": "permission.asked",
         "session_id": "ses_1",
         "truncated": True,

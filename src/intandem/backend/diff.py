@@ -78,7 +78,12 @@ def _line_count(path: Path) -> float:
 
 def _resolve_in_repo(cwd: Path, file_path: str) -> tuple[Path, str]:
     """Resolve ``file_path`` inside ``cwd`` and return ``(absolute, posix_relative)``."""
-    if not file_path or file_path.startswith("/") or "\x00" in file_path:
+    if (
+        not file_path
+        or file_path.startswith(("/", "\\"))
+        or Path(file_path).is_absolute()
+        or "\x00" in file_path
+    ):
         raise ValueError(f"invalid file path: {file_path!r}")
     root = cwd.resolve()
     target = (root / file_path).resolve()

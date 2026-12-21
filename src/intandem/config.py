@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, Self
@@ -18,9 +19,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 def default_state_root() -> Path:
-    """Return ``$XDG_STATE_HOME/intandem`` for storing logs and resumable state."""
-    base = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(base) / "intandem"
+    """Return the default directory for storing logs and resumable state.
+
+    Uses ``$XDG_STATE_HOME/intandem`` when set; otherwise ``%LOCALAPPDATA%\\intandem``
+    on Windows and ``~/.local/state/intandem`` on POSIX systems.
+    """
+    if configured := os.environ.get("XDG_STATE_HOME"):
+        return Path(configured) / "intandem"
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / "intandem"
+    return Path.home() / ".local" / "state" / "intandem"
 
 
 class Settings(BaseSettings):
@@ -132,7 +141,8 @@ class TaskPaths:
         # Include the directory name for readability when passing --task, and a
         # short path hash so two checkouts with the same folder name don't collide.
         digest = hashlib.sha256(str(task_dir).encode()).hexdigest()[:6]
-        return cls(state_root.expanduser() / f"{task_dir.name}-{digest}")
+        label = task_dir.name or "root"
+        return cls(state_root.expanduser() / f"{label}-{digest}")
 
     @property
     def manifest(self) -> Path:

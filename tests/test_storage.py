@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from pydantic import SecretStr, ValidationError
 
+from intandem import _platform
 from intandem.bridge.manifest import Manifest
-from intandem.config import Settings, TaskPaths
+from intandem.config import Settings, TaskPaths, default_state_root
 from intandem.opencode.events import Event, StreamRecorder
 from intandem.opencode.host import reap_orphans
 from intandem.supervisor.journal import Journal
@@ -26,26 +29,29 @@ from intandem.supervisor.state import (
 )
 
 
-def mode(path: Path) -> int:
-    return path.stat().st_mode & 0o777
+def assert_private(path: Path) -> None:
+    if sys.platform != "win32":
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
 def test_state_round_trips(tmp_path: Path) -> None:
-    store = StateStore(tmp_path / "state.json", Path("/work/task"))
-    state = SupervisorState(task_dir="/work/task", current_spec_id="S-1")
+    task = Path("/work/task")
+    store = StateStore(tmp_path / "state.json", task)
+    state = SupervisorState(task_dir=str(task), current_spec_id="S-1")
     state.specs["S-1"] = SpecRecord(spec_id="S-1", digest="d", text="t", session_id="ses_1")
     store.save(state)
 
     loaded = store.load()
     assert loaded.current is not None
     assert loaded.current.session_id == "ses_1"
-    assert mode(store.path) == 0o600
+    assert_private(store.path)
 
 
 def test_state_from_another_task_is_refused(tmp_path: Path) -> None:
-    StateStore(tmp_path / "state.json", Path("/a")).save(SupervisorState(task_dir="/a"))
-    with pytest.raises(StateError, match="belongs to /a"):
-        StateStore(tmp_path / "state.json", Path("/b")).load()
+    task_a, task_b = Path("/a"), Path("/b")
+    StateStore(tmp_path / "state.json", task_a).save(SupervisorState(task_dir=str(task_a)))
+    with pytest.raises(StateError, match=re.escape(f"belongs to {task_a}")):
+        StateStore(tmp_path / "state.json", task_b).load()
 
 
 def test_write_private_leaves_no_temporary_files(tmp_path: Path) -> None:
@@ -97,7 +103,7 @@ def test_journal_appends_with_time_and_action_last(tmp_path: Path) -> None:
     assert first["action"] == "prompt"
     assert list(second) == ["time", "action"]
     assert len(journal.tail(1)) == 1
-    assert mode(journal.path) == 0o600
+    assert_private(journal.path)
 
 
 def test_protected_snapshot_and_changes(tmp_path: Path) -> None:
@@ -125,7 +131,7 @@ def test_recorder_stubs_oversized_lines(tmp_path: Path) -> None:
     stub = json.loads(lines[1].removeprefix("data: "))
     assert stub == {"type": "message.updated", "inTandemDropped": True, "bytes": len(huge)}
     assert recorder.dropped == 1
-    assert mode(path) == 0o600
+    assert_private(path)
 
 
 def test_event_accessors() -> None:
@@ -164,7 +170,7 @@ def test_manifest_keeps_the_token_private(tmp_path: Path) -> None:
     path = tmp_path / "manifest.json"
     manifest.write(path)
 
-    assert mode(path) == 0o600
+    assert_private(path)
     read = Manifest.read(path)
     assert read.token.get_secret_value() == "s3cret"
     assert read.opencode_password is not None
@@ -187,7 +193,7 @@ def test_task_paths_are_stable_and_distinct(tmp_path: Path) -> None:
 def test_a_host_whose_owner_died_is_reaped_and_a_live_ones_kept(tmp_path: Path) -> None:
     records = tmp_path / "hosts"
     records.mkdir()
-    sleeper = subprocess.Popen(["sleep", "30"])
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     try:
         dead_owner = 2**22 + 4242
         (records / "dead.json").write_text(json.dumps({"owner": dead_owner, "pid": sleeper.pid}))
@@ -201,6 +207,29 @@ def test_a_host_whose_owner_died_is_reaped_and_a_live_ones_kept(tmp_path: Path) 
     finally:
         sleeper.kill()
         sleeper.wait()
+
+
+def test_default_state_root_uses_localappdata_on_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LocalAppData"))
+    assert default_state_root() == tmp_path / "LocalAppData" / "intandem"
+
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+    assert default_state_root() == tmp_path / "xdg" / "intandem"
+
+
+def test_same_directory_normalizes_windows_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert _platform.same_directory(None, r"C:\Work\Demo")
+    assert _platform.same_directory(r"C:\Work\Demo", r"C:\Work\Demo")
+    assert not _platform.same_directory(r"C:\Work\Other", r"C:\Work\Demo")
+    # Forward-slash vs backslash and trailing slashes normalize identically on Windows.
+    monkeypatch.setattr(os.path, "normcase", lambda p: p.lower())
+    monkeypatch.setattr(os.path, "normpath", lambda p: p.replace("\\", "/").rstrip("/"))
+    assert _platform.same_directory("c:/work/demo/", r"C:\Work\Demo")
 
 
 def test_a_shared_server_needs_its_password(tmp_path: Path) -> None:

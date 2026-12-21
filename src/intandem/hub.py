@@ -18,6 +18,7 @@ import os
 import secrets
 import signal
 import socket
+import sys
 from collections.abc import Callable, Generator
 from dataclasses import dataclass, field
 from importlib.resources import files
@@ -45,7 +46,8 @@ log = logging.getLogger(__name__)
 def bind_loopback(port: int) -> socket.socket:
     """Bind a loopback socket up front so the chosen port is known before uvicorn starts."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if sys.platform != "win32":
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", port))
     return sock
 
@@ -292,7 +294,10 @@ def stop_on_signals(stop: asyncio.Event) -> Generator[None, None, None]:
     def handler(_signum: int, _frame: FrameType | None) -> None:
         loop.call_soon_threadsafe(stop.set)
 
-    previous = {sig: signal.signal(sig, handler) for sig in (signal.SIGINT, signal.SIGTERM)}
+    signals: list[signal.Signals] = [signal.SIGINT, signal.SIGTERM]
+    if sys.platform == "win32":
+        signals.append(signal.SIGBREAK)
+    previous = {sig: signal.signal(sig, handler) for sig in signals}
     try:
         yield
     finally:

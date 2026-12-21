@@ -25,6 +25,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
+import subprocess
 import sys
 from collections import deque
 from collections.abc import Generator
@@ -563,6 +565,21 @@ def attach(
         "OPENCODE_SERVER_PASSWORD": password,
         "OPENCODE_PASSWORD": password,
     }
+    if sys.platform == "win32":
+        resolved = shutil.which(opencode_bin)
+        if resolved is None and opencode_bin == "opencode":
+            from intandem.opencode import install as installer
+
+            candidate = installer.install_dir() / installer.binary_name()
+            if candidate.is_file():
+                resolved = str(candidate)
+        if resolved is None:
+            _fail(CliError(f"{opencode_bin} not found on PATH", 2))
+        try:
+            done = subprocess.run([resolved, *argv[1:]], env=env, check=False)
+        except FileNotFoundError:
+            _fail(CliError(f"{opencode_bin} not found on PATH", 2))
+        raise typer.Exit(done.returncode)
     try:
         os.execvpe(opencode_bin, argv, env)
     except FileNotFoundError:

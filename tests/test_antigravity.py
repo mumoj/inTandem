@@ -783,15 +783,24 @@ for line in sys.stdin:
 """
 
 
+def _wrap_python(tmp_path: Path, name: str, script: Path) -> str:
+    """Create a cross-platform executable wrapper invoking ``script`` with Python."""
+    if sys.platform == "win32":
+        binary = tmp_path / f"{name}.cmd"
+        binary.write_text(f'@echo off\r\n"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+        return str(binary)
+    binary = tmp_path / name
+    binary.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+    binary.chmod(0o755)
+    return str(binary)
+
+
 @pytest.fixture
 def scripted_agy(tmp_path: Path) -> str:
     """An ``agy`` whose ``acp`` subcommand is ``SCRIPT``."""
     script = tmp_path / "agent.py"
-    script.write_text(SCRIPT)
-    binary = tmp_path / "agy"
-    binary.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}"\n')
-    binary.chmod(0o755)
-    return str(binary)
+    script.write_text(SCRIPT, encoding="utf-8")
+    return _wrap_python(tmp_path, "agy", script)
 
 
 async def test_the_stdio_transport_speaks_ndjson_both_ways(
@@ -884,17 +893,20 @@ def test_serve_passes_the_antigravity_options(
 def test_list_models_for_antigravity_runs_agy_models(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    binary = tmp_path / "agy"
-    binary.write_text(
-        "#!/bin/sh\n"
-        '[ "$1" = models ] || exit 2\n'
-        "printf 'Fetching available models...\\r'\n"
-        "printf 'gemini-4-neon-high\\tGemini 4 Neon (High)\\n'\n"
-        "printf 'gemini-3.8-flash-low\\tGemini 3.8 Flash (Low)\\n\\n'\n"
-        "printf 'claude-sonnet-5-5-high\\tClaude Sonnet 5.5 (High)\\n'\n"
+    script = tmp_path / "agy_models.py"
+    script.write_text(
+        "import sys\n"
+        'if sys.argv[1:] != ["models"]:\n'
+        "    raise SystemExit(2)\n"
+        "sys.stdout.buffer.write(\n"
+        '    b"Fetching available models...\\r"\n'
+        '    b"gemini-4-neon-high\\tGemini 4 Neon (High)\\n"\n'
+        '    b"gemini-3.8-flash-low\\tGemini 3.8 Flash (Low)\\n\\n"\n'
+        '    b"claude-sonnet-5-5-high\\tClaude Sonnet 5.5 (High)\\n"\n'
+        ")\n",
+        encoding="utf-8",
     )
-    binary.chmod(0o755)
-    monkeypatch.setenv("INTANDEM_ANTIGRAVITY_BIN", str(binary))
+    monkeypatch.setenv("INTANDEM_ANTIGRAVITY_BIN", _wrap_python(tmp_path, "agy", script))
     out = mcp_server.list_models(harness="antigravity")
     assert out["harness"] == "antigravity"
     assert out["models"] == ["gemini-4-neon-high", "gemini-3.8-flash-low", "claude-sonnet-5-5-high"]

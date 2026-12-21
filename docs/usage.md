@@ -209,8 +209,9 @@ inTandem serve ... --ntfy-topic my-private-topic     # publishes summaries to nt
 ```
 
 The command receives `$INTANDEM_NOTIFY`, `$INTANDEM_KIND`, `$INTANDEM_EVENT` (JSON), and
-`$INTANDEM_TASK`. inTandem terminates it after 30 seconds. Events larger than 64 KiB arrive as
-a stub with `truncated` set because Linux limits environment-variable size.
+`$INTANDEM_TASK`. inTandem terminates it after 30 seconds. Events larger than 64 KiB on POSIX
+(16 KiB on Windows) arrive as a stub with `truncated` set to stay under OS environment-variable
+size limits.
 
 A stall alert identifies the stuck tool but omits its command, which could contain a secret. To
 see the command, use `inTandem status` or the dashboard.
@@ -228,7 +229,7 @@ Every `inTandem serve` option can also be set with an environment variable using
 | `INTANDEM_NOTIFY_CMD`, `INTANDEM_NTFY_TOPIC` | off | alert delivery |
 | `INTANDEM_STALL_AFTER` | `720` | seconds of text without a tool call |
 | `INTANDEM_QUIET_AFTER` | `300` | seconds with neither |
-| `INTANDEM_STATE_ROOT` | `$XDG_STATE_HOME/intandem` | where task state lives |
+| `INTANDEM_STATE_ROOT` | `$XDG_STATE_HOME/intandem` (`%LOCALAPPDATA%\intandem` on Windows) | where task state lives |
 | `INTANDEM_OPENCODE_BIN` | `opencode` | the OpenCode binary (custom names are never auto-installed) |
 | `INTANDEM_CLAUDE_BIN` | `claude` | the Claude Code CLI binary for `harness="claude"` |
 | `INTANDEM_ANTIGRAVITY_BIN` | `agy` | the Antigravity CLI binary for `harness="antigravity"` |

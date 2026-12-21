@@ -20,6 +20,7 @@ from typing import Any, Self, cast
 import httpx
 from httpx_sse import aconnect_sse
 
+from intandem._platform import same_directory
 from intandem.backend.events import BackendEvent
 from intandem.backend.guard import Guard
 from intandem.backend.jsonpath import dig, dig_list, dig_str
@@ -263,7 +264,7 @@ class OpenCode2Client:
                     if event is None:
                         continue
                     where = dig_str(event.native, "location", "directory")
-                    if where in (None, self.directory):
+                    if same_directory(where, self.directory):
                         yield event
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code

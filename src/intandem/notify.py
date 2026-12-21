@@ -17,6 +17,7 @@ import contextlib
 import json
 import logging
 import os
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,12 +25,13 @@ from typing import Any
 
 import httpx
 
+from intandem._platform import append_private
 from intandem.backend.events import BackendEvent, EventType
 
 log = logging.getLogger(__name__)
 
-MAX_EVENT_BYTES = 64 * 1024
-"""Payload limit to stay well under Linux's 128 KiB per-env-var limit."""
+MAX_EVENT_BYTES = 16 * 1024 if sys.platform == "win32" else 64 * 1024
+"""Payload limit staying well under Windows' 32 KiB env block and Linux's 128 KiB env-var limit."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,11 +116,7 @@ class Notifier:
     def _record(self, alert: Alert) -> None:
         stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         line = f"{stamp}\t{self.task}\t{alert.kind}\t{alert.summary}\n"
-        descriptor = os.open(self.log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(descriptor, line.encode())
-        finally:
-            os.close(descriptor)
+        append_private(self.log_path, line.encode())
         log.warning("alert %s %s", alert.kind, alert.summary)
 
     def _spawn(self, coroutine: Any) -> None:

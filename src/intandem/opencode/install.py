@@ -20,6 +20,8 @@ from pathlib import Path
 
 import httpx
 
+from intandem._platform import has_avx2_windows, replace_file
+
 INSTALL_VERSION = "2.3.2"
 """Pinned OpenCode release tested against the OpenCode 2 adapter."""
 
@@ -35,6 +37,12 @@ def install_dir() -> Path:
     return Path.home() / ".opencode" / "bin"
 
 
+def binary_name(system: str | None = None) -> str:
+    """Return the OpenCode executable filename for ``system``."""
+    current = (system or sys.platform).lower()
+    return "opencode.exe" if current.startswith("win") else "opencode"
+
+
 def asset_name(system: str | None = None, machine: str | None = None) -> str:
     """Return the GitHub release asset filename for the given platform and architecture."""
     system = (system or sys.platform).lower()
@@ -48,7 +56,10 @@ def asset_name(system: str | None = None, machine: str | None = None) -> str:
         return f"opencode-linux-{arch}{variant}{libc}.tar.gz"
     if system == "darwin":
         return f"opencode-darwin-{arch}.zip"
-    raise InstallError(f"inTandem installs OpenCode on Linux and macOS, not {system}")
+    if system.startswith("win"):
+        variant = "-baseline" if arch == "x64" and not _has_avx2() else ""
+        return f"opencode-windows-{arch}{variant}.zip"
+    raise InstallError(f"inTandem installs OpenCode on Linux, macOS, and Windows, not {system}")
 
 
 def install(version: str = INSTALL_VERSION, *, http: httpx.Client | None = None) -> Path:
@@ -69,13 +80,15 @@ def install(version: str = INSTALL_VERSION, *, http: httpx.Client | None = None)
     actual = hashlib.sha256(archive).hexdigest()
     if actual != expected:
         raise InstallError(f"{name} failed its checksum: expected {expected}, got {actual}")
-    target = install_dir() / "opencode"
+    binary = binary_name()
+    target = install_dir() / binary
     target.parent.mkdir(parents=True, exist_ok=True)
     partial = target.with_name(f"opencode.{os.getpid()}.partial")
     try:
-        partial.write_bytes(_extract(name, archive))
-        partial.chmod(partial.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-        partial.replace(target)
+        partial.write_bytes(_extract(name, archive, binary=binary))
+        if sys.platform != "win32":
+            partial.chmod(partial.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        replace_file(partial, target)
     finally:
         with contextlib.suppress(FileNotFoundError):
             partial.unlink()
@@ -100,17 +113,18 @@ def _expected_digest(sums: str, name: str) -> str:
     raise InstallError(f"{name} is not listed in the release's SHA256SUMS")
 
 
-def _extract(name: str, archive: bytes) -> bytes:
-    """Extract the ``opencode`` binary from an in-memory ``.zip`` or ``.tar.gz`` archive."""
+def _extract(name: str, archive: bytes, *, binary: str = "opencode") -> bytes:
+    """Extract the OpenCode binary from an in-memory ``.zip`` or ``.tar.gz`` archive."""
+    names = {binary, "opencode", "opencode.exe"}
     if name.endswith(".zip"):
         with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
-            member = next((n for n in bundle.namelist() if Path(n).name == "opencode"), None)
+            member = next((n for n in bundle.namelist() if Path(n).name in names), None)
             if member is None:
                 raise InstallError(f"{name} holds no opencode binary")
             return bundle.read(member)
     with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
         for member in bundle.getmembers():
-            if member.isfile() and Path(member.name).name == "opencode":
+            if member.isfile() and Path(member.name).name in names:
                 extracted = bundle.extractfile(member)
                 if extracted is not None:
                     return extracted.read()
@@ -122,6 +136,8 @@ def _is_musl() -> bool:
 
 
 def _has_avx2() -> bool:
+    if sys.platform == "win32":
+        return has_avx2_windows()
     try:
         return "avx2" in Path("/proc/cpuinfo").read_text()
     except OSError:

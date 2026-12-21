@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -94,26 +97,77 @@ def test_attach_hands_the_terminal_to_opencode(
     state_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     respx.get(f"{URL}/status").respond(json=STATUS)
-    calls: list[tuple[str, list[str], dict[str, str]]] = []
-    monkeypatch.setattr(os, "execvpe", lambda *call: calls.append(call))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    if sys.platform == "win32":
+        calls_win: list[tuple[list[str], dict[str, str]]] = []
+        monkeypatch.setattr(shutil, "which", lambda name: f"C:\\bin\\{name}.exe")
 
-    code, _ = invoke(state_root, "attach")
+        def fake_run(
+            argv: list[str], *, env: dict[str, str], check: bool = False
+        ) -> subprocess.CompletedProcess[bytes]:
+            del check
+            calls_win.append((argv, env))
+            return subprocess.CompletedProcess(argv, 0)
 
-    assert code == 0
-    ((binary, argv, env),) = calls
-    assert binary == "opencode"
-    assert argv == [
-        "opencode",
-        "attach",
-        "http://127.0.0.1:4096",
-        "--dir",
-        "/work/demo-abc123",
-        "--session",
-        "ses_1",
-    ]
+        monkeypatch.setattr(subprocess, "run", fake_run)
+        code, _ = invoke(state_root, "attach")
+        assert code == 0
+        ((argv, env),) = calls_win
+        assert argv == [
+            "C:\\bin\\opencode.exe",
+            "attach",
+            "http://127.0.0.1:4096",
+            "--dir",
+            "/work/demo-abc123",
+            "--session",
+            "ses_1",
+        ]
+    else:
+        calls: list[tuple[str, list[str], dict[str, str]]] = []
+        monkeypatch.setattr(os, "execvpe", lambda *call: calls.append(call))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+
+        code, _ = invoke(state_root, "attach")
+
+        assert code == 0
+        ((binary, argv, env),) = calls
+        assert binary == "opencode"
+        assert argv == [
+            "opencode",
+            "attach",
+            "http://127.0.0.1:4096",
+            "--dir",
+            "/work/demo-abc123",
+            "--session",
+            "ses_1",
+        ]
     assert env["OPENCODE_SERVER_PASSWORD"] == "ocpw"
     assert env["OPENCODE_PASSWORD"] == "ocpw"
     assert "ocpw" not in argv
+
+
+@respx.mock
+def test_attach_on_windows_uses_subprocess(
+    state_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    respx.get(f"{URL}/status").respond(json=STATUS)
+    calls: list[tuple[list[str], dict[str, str]]] = []
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr("intandem.bridge.manifest.pid_alive", lambda _pid: True)
+    monkeypatch.setattr(shutil, "which", lambda name: f"C:\\bin\\{name}.exe")
+
+    def fake_run(
+        argv: list[str], *, env: dict[str, str], check: bool = False
+    ) -> subprocess.CompletedProcess[bytes]:
+        del check
+        calls.append((argv, env))
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    code, _ = invoke(state_root, "attach")
+    assert code == 0
+    ((argv, env),) = calls
+    assert argv[0] == "C:\\bin\\opencode.exe"
+    assert argv[1:3] == ["attach", "http://127.0.0.1:4096"]
+    assert env["OPENCODE_PASSWORD"] == "ocpw"
 
 
 @respx.mock
