@@ -187,8 +187,26 @@ Harness = Annotated[
     ),
 ]
 REVIEW_CHARS = 40_000
-READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
-WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
+
+
+def _hints(
+    *, read_only: bool, destructive: bool, idempotent: bool, open_world: bool
+) -> ToolAnnotations:
+    """All four MCP tool hints, always explicit: some clients reject a tool missing one."""
+    return ToolAnnotations(
+        read_only_hint=read_only,
+        destructive_hint=destructive,
+        idempotent_hint=idempotent,
+        open_world_hint=open_world,
+    )
+
+
+READ = _hints(read_only=True, destructive=False, idempotent=True, open_world=False)
+"""Reads the local supervisor's state; changes nothing."""
+CONTROL = _hints(read_only=False, destructive=False, idempotent=True, open_world=False)
+"""Changes local state only; repeating it changes nothing more."""
+DRIVE = _hints(read_only=False, destructive=False, idempotent=True, open_world=True)
+"""Sets the implementer's model to work (an external provider); retry-safe by id."""
 
 
 def _state_root() -> Path:
@@ -311,7 +329,7 @@ def _links(manifest: Manifest) -> dict[str, str]:
 # ---- starting ---------------------------------------------------------------
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=CONTROL)
 def start_implementer(
     workdir: Workdir = None,
     model: Annotated[
@@ -348,7 +366,9 @@ def start_implementer(
     }
 
 
-@server.tool(annotations=READ)
+@server.tool(
+    annotations=_hints(read_only=False, destructive=False, idempotent=True, open_world=True)
+)
 def list_models(harness: Harness = None) -> dict[str, Any]:
     """The models and agents a harness can run, for submit_spec's `model` and `agent`.
 
@@ -507,7 +527,7 @@ def dashboard(workdir: Workdir = None) -> str:
 # ---- parallel implementers ----------------------------------------------------
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=DRIVE)
 def spawn_implementer(
     name: Name,
     text: Annotated[str, Field(description="Its spec: one outcome, files, how to check.")],
@@ -665,7 +685,9 @@ async def wait_any(
         await anyio.sleep(1.0)
 
 
-@server.tool(annotations=ToolAnnotations(destructive_hint=True, open_world_hint=False))
+@server.tool(
+    annotations=_hints(read_only=False, destructive=True, idempotent=False, open_world=False)
+)
 def land_implementer(
     name: Name,
     action: Annotated[
@@ -724,7 +746,7 @@ def _evidence(worktree: worktrees.Worktree) -> str | None:
 # ---- specs ------------------------------------------------------------------
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=DRIVE)
 def submit_spec(
     spec_id: Annotated[
         str, Field(description="Immutable id, e.g. S-1. A changed spec is a new id.")
@@ -802,7 +824,7 @@ def get_messages(
         return _dump(client.get("/messages", MessagesOut, {"limit": limit}))
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=DRIVE)
 def send_directive(
     spec_id: Annotated[str, Field(description="The active spec this directive belongs to.")],
     directive_id: Annotated[str, Field(description="Immutable id, e.g. D-1.")],
@@ -824,7 +846,9 @@ def send_directive(
         return _dump(client.post("/directive", DirectiveOut, body))
 
 
-@server.tool(annotations=WRITE)
+@server.tool(
+    annotations=_hints(read_only=False, destructive=False, idempotent=False, open_world=True)
+)
 def say(
     text: Annotated[str, Field(description="A free-form message to the implementer.")],
     workdir: Workdir = None,
@@ -844,7 +868,7 @@ def get_pending(workdir: Workdir = None) -> dict[str, Any]:
         return _dump(client.get("/pending", Pending))
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=CONTROL)
 def reply_permission(
     decision: Annotated[
         Literal["allow", "always", "deny"],
@@ -866,7 +890,7 @@ def reply_permission(
         return client.post("/permission", Ok, body).detail
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=CONTROL)
 def answer_question(
     answers: Annotated[
         list[list[str]] | None,
@@ -897,14 +921,16 @@ def _only(requests: list[Any], kind: str) -> str:
     raise ToolError(f"{len(requests)} {kind}s pending ({ids}); pass request_id")
 
 
-@server.tool(annotations=WRITE)
+@server.tool(annotations=CONTROL)
 def abort(workdir: Workdir = None) -> str:
     """Stop the implementer's current turn. The session stays open."""
     with _bridge(workdir) as client:
         return client.post("/abort", Ok).detail
 
 
-@server.tool(annotations=ToolAnnotations(destructive_hint=True, open_world_hint=False))
+@server.tool(
+    annotations=_hints(read_only=False, destructive=True, idempotent=True, open_world=False)
+)
 def finish(workdir: Workdir = None) -> str:
     """Stop the implementer for this project when the task is done. Evidence is kept."""
     with _bridge(workdir) as client:
